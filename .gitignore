@@ -81,3 +81,6 @@ infra/vault/.env.docker
 infra/vault/.approle.json
 infra/release/nginx/
 reports/releases/
+.coverage*
+reports/models/faculty_ranker.joblib
+reports/models/event_router.joblib

@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 TOP = ["numpy", "pandas", "scikit-learn", "scipy", "joblib", "pyyaml", "matplotlib", "seaborn", "dagster", "dagster-webserver",
        "aim", "optuna", "evidently", "jinja2", "plotly", "pyarrow", "lakefs-sdk", "clearml", "structlog", "prometheus-client",
        "fairlearn", "deepchecks", "fastapi", "uvicorn[standard]", "pydantic", "pydantic-settings", "httpx", "python-dateutil",
-       "requests", "psutil", "packaging", "tensorboardX", "wandb", "dagshub", "pytest", "pytest-cov", "ruff", "bandit", "radon"]
+       "requests", "psutil", "packaging", "tensorboardX", "wandb", "dagshub", "mlflow", "pytest", "pytest-cov", "ruff", "bandit", "radon"]
 
 LINUX = {**default_environment(), "sys_platform": "linux", "platform_system": "Linux", "os_name": "posix"}
 

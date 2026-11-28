@@ -48,13 +48,18 @@ def raw_data_integrity_check() -> AssetCheckResult:
             description=f"Raw dataset file '{raw_path}' does not exist."
         )
 
+    from mlops_clearml.validation import validate_raw
+
     df = pd.read_csv(raw_path)
-    passed = len(df) >= 100 and "TARGET_registers" in df.columns
+    report = validate_raw(df)   # same schema / domain / date checks the training pipeline enforces
+    failed = [f"{c['check']}: {c['detail']}" for c in report["checks"] if not c["passed"]]
     return AssetCheckResult(
-        passed=passed,
+        passed=report["passed"],
+        description="; ".join(failed) or f"all {len(report['checks'])} checks passed",
         metadata={
             "row_count": MetadataValue.int(len(df)),
             "columns_count": MetadataValue.int(df.shape[1]),
+            "checks_run": MetadataValue.int(len(report["checks"])),
             "file_size_kb": MetadataValue.float(round(os.path.getsize(raw_path) / 1024, 2))
         }
     )

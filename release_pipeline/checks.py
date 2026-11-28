@@ -33,6 +33,7 @@ def unit_tests() -> Dict[str, Any]:
     os.makedirs(TMP, exist_ok=True)
     junit = os.path.join(TMP, "junit.xml")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("DAGSTER_", "CLEARML_TASK", "CLEARML_PROC"))}
+    env["COVERAGE_FILE"] = os.path.join(TMP, ".coverage")
     cmd = _py("pytest", "-q", "-p", "no:cacheprovider", "-W", "ignore", f"--junitxml={junit}",
               *[f"--cov={d}" for d in SOURCE_DIRS], f"--cov-report=xml:{COVERAGE_XML}", "--cov-report=term")
     proc = run(cmd, check=False, env=env)
