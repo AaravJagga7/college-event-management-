@@ -1,6 +1,5 @@
 """Retraining trigger, champion-vs-challenger gates and shadow deployment (no ClearML / lakeFS servers needed)."""
 
-import json
 from datetime import datetime, timedelta, timezone
 
 import numpy as np

@@ -70,3 +70,14 @@ reports/retraining/
 evidently_workspace/
 *.sqlite-wal
 *.sqlite-shm
+.evidently-ui.log
+.model-drift-ui.log
+reports/serving/jobs/
+.ci-tmp/
+
+# release pipeline runtime
+infra/vault/.env
+infra/vault/.env.docker
+infra/vault/.approle.json
+infra/release/nginx/
+reports/releases/

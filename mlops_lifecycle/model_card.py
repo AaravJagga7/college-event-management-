@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
-from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 from sklearn.metrics import accuracy_score, f1_score, recall_score, roc_auc_score
 
 TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), "templates")
@@ -146,6 +146,6 @@ def build_model_card_context(
 
 
 def render_model_card(context: Dict[str, Any], template_dir: str = TEMPLATE_DIR, template_name: str = TEMPLATE_NAME) -> str:
-    env = Environment(loader=FileSystemLoader(template_dir), undefined=StrictUndefined,
+    env = Environment(loader=FileSystemLoader(template_dir), undefined=StrictUndefined, autoescape=select_autoescape(),  # HTML/XML only: cards are Markdown
                       trim_blocks=False, lstrip_blocks=False, keep_trailing_newline=True)
     return env.get_template(template_name).render(**context)

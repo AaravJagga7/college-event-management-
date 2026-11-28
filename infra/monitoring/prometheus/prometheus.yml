@@ -10,6 +10,20 @@ scrape_configs:
     static_configs:
       - targets: ["inference:8000"]
         labels: {service: rvce-inference}
+  # release pipeline environments (targets are "down" while a colour is not running)
+  - job_name: rvce-release
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["rvce-staging-blue:8000"]
+        labels: {env: staging, slot: blue}
+      - targets: ["rvce-production-blue:8000"]
+        labels: {env: production, slot: blue}
+      - targets: ["rvce-production-green:8000"]
+        labels: {env: production, slot: green}
+      - targets: ["rvce-rehearsal-blue:8000"]
+        labels: {env: rehearsal, slot: blue}
+      - targets: ["rvce-rehearsal-green:8000"]
+        labels: {env: rehearsal, slot: green}
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]

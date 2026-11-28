@@ -2,6 +2,5 @@
 server:
   endpoint_url: http://127.0.0.1:8020/api/v1
 
-credentials:
-  access_key_id: AKIAIOSFOLQUICKSTART
-  secret_access_key: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+# Credentials are NOT stored here. Provide them as environment variables:
+#   LAKECTL_CREDENTIALS_ACCESS_KEY_ID and LAKECTL_CREDENTIALS_SECRET_ACCESS_KEY

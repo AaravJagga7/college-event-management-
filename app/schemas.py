@@ -9,7 +9,7 @@ and responses across all event intelligence tasks.
 
 from enum import Enum
 from typing import List, Optional, Dict, Any
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 
 class EventCategory(str, Enum):

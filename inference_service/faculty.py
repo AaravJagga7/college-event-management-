@@ -9,7 +9,7 @@ The chosen coordinator gets a notification queued in the outbox (never sent by t
 import os
 import threading
 from datetime import date, datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 import pandas as pd
 

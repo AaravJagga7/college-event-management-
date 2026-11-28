@@ -27,22 +27,18 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up Python ${{ env.PYTHON_VERSION }}
+      - name: Set up Python 3.9 (matches the tested lock file)
         uses: actions/setup-python@v5
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          python-version: "3.9"
           cache: 'pip'
+          cache-dependency-path: ci/lock/requirements.txt
 
       - name: Install Dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install flake8 black pytest-cov
+        run: pip install -q -r ci/lock/requirements.txt
 
       - name: Static Code & Lint Checks
-        run: |
-          flake8 app tests --count --select=E9,F63,F7,F82 --show-source --statistics
-          flake8 app tests --count --exit-zero --max-complexity=15 --max-line-length=127 --statistics
+        run: python -m release_pipeline.cli lint
 
       - name: Run Model Performance & Risk Quality Gates
         run: |

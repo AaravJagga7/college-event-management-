@@ -10,8 +10,6 @@ Verifies:
 ================================================================================
 """
 
-import os
-import pytest
 from dagster import materialize
 from dagster_orchestration.definitions import defs, all_mlops_assets
 from dagster_orchestration.resources import LakeFSResource

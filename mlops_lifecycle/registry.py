@@ -22,7 +22,6 @@ Layout on the registry branch (default ``model-registry``)::
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import os
 import pickle
@@ -241,7 +240,7 @@ class ModelRegistry:
 
     def load_model(self, model_name: str, commit_id: str) -> Any:
         # Only unpickle artifacts written by this registry (trusted lakeFS branch).
-        return pickle.loads(self.read_artifact(model_name, commit_id, "model.pkl"))
+        return pickle.loads(self.read_artifact(model_name, commit_id, "model.pkl"))  # nosec B301 - own registry branch
 
     def read_model_card(self, model_name: str, commit_id: str) -> str:
         return self.read_artifact(model_name, commit_id, "model_card.md").decode()

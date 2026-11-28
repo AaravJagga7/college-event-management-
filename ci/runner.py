@@ -116,7 +116,7 @@ def next_number(job: str) -> int:
 def parse_junit(path: str) -> Optional[Dict[str, Any]]:
     if not os.path.isfile(path):
         return None
-    root = ET.parse(path).getroot()
+    root = ET.parse(path).getroot()  # nosec B314 - junit XML written by our own pytest run
     suites = [root] if root.tag == "testsuite" else list(root)
     total = sum(int(s.get("tests", 0)) for s in suites)
     failures = sum(int(s.get("failures", 0)) + int(s.get("errors", 0)) for s in suites)
@@ -174,7 +174,7 @@ def run_job(job: Dict[str, Any], trigger: str, changed: Optional[List[str]] = No
                 ok = False
                 log.write(f"Timeout after {stage.get('timeout', 300)}s\n")
             build["stages"][i].update(status="SUCCESS" if ok else "FAILED", duration_s=round(time.time() - t0, 2))
-            log.write(f"[Pipeline] }}\n")
+            log.write("[Pipeline] }\n")
             if stage.get("junit"):
                 build["tests"] = parse_junit(junit_path)
             if not ok:

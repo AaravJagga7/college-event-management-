@@ -3,7 +3,6 @@ lakeFS ModelRegistry tests: champion/challenger tags, promotion metadata,
 rollback, history, and the live lakeFS SDK adapter against a mocked client.
 """
 
-import io
 import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock

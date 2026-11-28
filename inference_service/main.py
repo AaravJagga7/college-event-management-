@@ -313,7 +313,8 @@ def create_app(settings: Optional[Settings] = None, model_store: Optional[ModelS
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": settings.service_version}
+        return {"status": "ok", "version": settings.service_version, "git_sha": os.getenv("APP_GIT_SHA", "unknown"),
+                "environment": os.getenv("RELEASE_ENV", "local"), "slot": os.getenv("RELEASE_SLOT", "")}
 
     @app.get("/ready")
     def ready():

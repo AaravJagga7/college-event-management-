@@ -23,10 +23,9 @@ Comprehensive pre-flight validation verifying:
 ================================================================================
 """
 
-import pytest
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import StratifiedKFold, KFold, cross_validate, train_test_split
+from sklearn.model_selection import StratifiedKFold, cross_validate, train_test_split
 from sklearn.metrics import (
     accuracy_score, precision_score, recall_score, f1_score, roc_auc_score,
     confusion_matrix, brier_score_loss,
@@ -65,7 +64,7 @@ class TestPreDeploymentEvaluation:
         tn, fp, fn, tp = confusion_matrix(y_test, preds).ravel()
         specificity = tn / (tn + fp) if (tn + fp) > 0 else 0.0
 
-        print(f"\n[Validation] Classification Metrics:")
+        print("\n[Validation] Classification Metrics:")
         print(f"  • Accuracy:    {acc:.4f} (Threshold >= 0.80)")
         print(f"  • Precision:   {prec:.4f} (Threshold >= 0.80)")
         print(f"  • Recall:      {rec:.4f} (Threshold >= 0.85)")
@@ -97,7 +96,7 @@ class TestPreDeploymentEvaluation:
         mse_att = mean_squared_error(y_att_te, preds_att)
         rmse_att = np.sqrt(mse_att)
 
-        print(f"\n[Validation] Turnout Regression Metrics:")
+        print("\n[Validation] Turnout Regression Metrics:")
         print(f"  • R²:   {r2_att:.4f} (Threshold >= 0.50)")
         print(f"  • MAE:  {mae_att:.2f} (Threshold <= 95.0)")
         print(f"  • RMSE: {rmse_att:.2f}")
@@ -118,7 +117,7 @@ class TestPreDeploymentEvaluation:
         rmse_bgt = np.sqrt(mse_bgt)
         mape_bgt = mean_absolute_percentage_error(y_bgt_te, preds_bgt) * 100
 
-        print(f"\n[Validation] Budget Regression Metrics:")
+        print("\n[Validation] Budget Regression Metrics:")
         print(f"  • R²:   {r2_bgt:.4f} (Threshold >= 0.95)")
         print(f"  • MAE:  ₹{mae_bgt:,.2f} (Threshold <= ₹6,000)")
         print(f"  • RMSE: ₹{rmse_bgt:,.2f}")
@@ -151,7 +150,7 @@ class TestPreDeploymentEvaluation:
         test_auc_mean = cv_res["test_roc_auc"].mean()
         generalization_gap = train_f1_mean - test_f1_mean
 
-        print(f"\n[Validation] 5-Fold Stratified Cross-Validation:")
+        print("\n[Validation] 5-Fold Stratified Cross-Validation:")
         print(f"  • Mean Test F1:       {test_f1_mean:.4f}")
         print(f"  • Mean Test ROC-AUC:  {test_auc_mean:.4f}")
         print(f"  • Generalization Gap: {generalization_gap:.4f} (Must be <= 0.15 to prevent overfitting)")
@@ -167,17 +166,15 @@ class TestPreDeploymentEvaluation:
         model = champion_models["attendance"]
 
         # Month <= 8 as past historical events, Month > 8 as upcoming festival events
-        train_mask = df["month"] <= 8
         test_mask = df["month"] > 8
 
-        X_train, y_train = df.loc[train_mask, cols], df.loc[train_mask, "TARGET_registers"]
         X_test, y_test = df.loc[test_mask, cols], df.loc[test_mask, "TARGET_registers"]
 
         preds = model.predict(X_test)
         r2_temporal = r2_score(y_test, preds)
         mae_temporal = mean_absolute_error(y_test, preds)
 
-        print(f"\n[Validation] Temporal Holdout Validation (Unseen Future Months):")
+        print("\n[Validation] Temporal Holdout Validation (Unseen Future Months):")
         print(f"  • Temporal Holdout R²:  {r2_temporal:.4f}")
         print(f"  • Temporal Holdout MAE: {mae_temporal:.2f}")
 
@@ -293,7 +290,7 @@ class TestPreDeploymentEvaluation:
         min_tpr = min(tpr_by_level.values())
         tpr_gap = max_tpr - min_tpr
 
-        print(f"\n[Fairness Audit] Equal Opportunity (TPR) across Designation Levels:")
+        print("\n[Fairness Audit] Equal Opportunity (TPR) across Designation Levels:")
         for lvl, tpr in tpr_by_level.items():
             print(f"  • Designation Level {lvl}: Recall (TPR) = {tpr * 100:.1f}%")
         print(f"  • Max TPR Parity Gap: {tpr_gap:.3f} (Must be <= 0.15)")

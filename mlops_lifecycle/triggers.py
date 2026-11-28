@@ -138,7 +138,7 @@ def evaluate_retraining(
         "monitoring_event_id": monitoring_event_id if (REASON_DRIFT in reasons or REASON_ACCURACY in reasons) else None,
         "rows": current_rows if REASON_ROWS in reasons else None,
     }
-    run_key = "retrain-" + hashlib.sha1(json.dumps(evidence, sort_keys=True).encode()).hexdigest()[:16]
+    run_key = "retrain-" + hashlib.sha1(json.dumps(evidence, sort_keys=True).encode(), usedforsecurity=False).hexdigest()[:16]
     new_state.last_triggered_at = now
     if current_rows is not None:
         new_state.rows_baseline = current_rows

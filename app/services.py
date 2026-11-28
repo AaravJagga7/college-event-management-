@@ -11,17 +11,13 @@ import datetime
 import logging
 import time
 import pandas as pd
-import numpy as np
-from typing import Dict, Any, Tuple, List
+from typing import Dict, Any, List
 
 from app.registry import registry
 from app.request_context import current_request_id, current_endpoint
 from mlops_lifecycle.prediction_logger import prediction_logger
 from app.schemas import (
     EventProposalRequest,
-    AttendanceFeatureInput,
-    ApprovalFeatureInput,
-    BudgetFeatureInput,
     AttendancePredictionResponse,
     ApprovalPredictionResponse,
     BudgetPredictionResponse,

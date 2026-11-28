@@ -1,0 +1,10 @@
+# Lint gate used by GitHub Actions and the Dagster release pipeline (same command in both).
+target-version = "py39"
+line-length = 140
+extend-exclude = [".venv*", "wandb", "mlruns", "*.ipynb", "campus", "all_images", "neptune-r", "api", "eda_and_feature_extraction.py",
+                  "calculate_*.py", "generate_*.py", "train_*.py", "track_*.py", "start_*.py"]  # legacy one-off scripts
+
+[lint]
+select = ["E9", "F", "B"]
+ignore = ["B008",   # FastAPI/Dagster default-argument calls
+          "B904"]   # raise-from style in error mapping

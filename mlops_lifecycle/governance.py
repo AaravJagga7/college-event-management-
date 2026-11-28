@@ -18,7 +18,7 @@ def audit_log_path() -> str:
 
 def _event_id(event: Dict[str, Any]) -> str:
     basis = {k: v for k, v in event.items() if k not in ("event_id", "logged_at")}
-    return hashlib.sha1(json.dumps(basis, sort_keys=True, default=str).encode()).hexdigest()[:16]
+    return hashlib.sha1(json.dumps(basis, sort_keys=True, default=str).encode(), usedforsecurity=False).hexdigest()[:16]
 
 
 def read_audit_log(path: Optional[str] = None, limit: Optional[int] = None) -> List[Dict[str, Any]]:

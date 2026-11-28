@@ -15,7 +15,6 @@ production_monitoring_job Scheduled Evidently monitoring assets.
 """
 
 import json
-import os
 
 import numpy as np
 import pandas as pd

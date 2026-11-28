@@ -89,12 +89,11 @@ class PredictionStore:
 
     def frame(self, model: str, labelled_only: bool = False) -> pd.DataFrame:
         """Logged predictions (+ ground truth) with the feature JSON expanded into columns."""
-        join = "JOIN" if labelled_only else "LEFT JOIN"
+        join = "JOIN" if labelled_only else "LEFT JOIN"  # one of two constants, never user input
+        query = ("SELECT p.*, g.actual FROM predictions p " + join + " ground_truth g "  # nosec B608
+                 "ON p.request_id = g.request_id AND p.model = g.model WHERE p.model = ? AND p.status = 'ok'")
         with self._lock:
-            df = pd.read_sql_query(
-                f"""SELECT p.*, g.actual FROM predictions p {join} ground_truth g
-                    ON p.request_id = g.request_id AND p.model = g.model WHERE p.model = ? AND p.status = 'ok'""",
-                self._conn, params=(model,))
+            df = pd.read_sql_query(query, self._conn, params=(model,))
         if df.empty:
             return df
         feats = pd.DataFrame([json.loads(f) for f in df.pop("features")])
@@ -136,7 +135,7 @@ class PredictionStore:
     def add_assignment(self, row: Dict[str, Any]) -> None:
         cols = ",".join(row)
         with self._lock:
-            self._conn.execute(f"INSERT INTO faculty_assignments ({cols}) VALUES ({','.join('?' * len(row))})", list(row.values()))
+            self._conn.execute(f"INSERT INTO faculty_assignments ({cols}) VALUES ({','.join('?' * len(row))})", list(row.values()))  # nosec B608 - column names are internal keys
 
     def assignments(self) -> List[Dict[str, Any]]:
         with self._lock:
@@ -147,7 +146,7 @@ class PredictionStore:
     def queue_notification(self, row: Dict[str, Any]) -> int:
         cols = ",".join(row)
         with self._lock:
-            cur = self._conn.execute(f"INSERT INTO notifications ({cols}) VALUES ({','.join('?' * len(row))})", list(row.values()))
+            cur = self._conn.execute(f"INSERT INTO notifications ({cols}) VALUES ({','.join('?' * len(row))})", list(row.values()))  # nosec B608 - column names are internal keys
             return int(cur.lastrowid)
 
     def notifications(self, status: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:

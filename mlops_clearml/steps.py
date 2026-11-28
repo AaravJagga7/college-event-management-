@@ -98,7 +98,7 @@ def build_features(raw_df, processed_df, lakefs_commit: str):
             log.report_single_value("matches_lakefs_processed_snapshot", int(matches))
         log.report_table("feature summary", "describe", iteration=0, table_plot=features.describe().T.round(3).reset_index())
         for target in ("TARGET_registers", "TARGET_budget"):
-            log.report_histogram(f"target distribution", target, iteration=0,
+            log.report_histogram("target distribution", target, iteration=0,
                                  values=pd.cut(features[target], 30).value_counts(sort=False).tolist(),
                                  xlabels=[f"{iv.left:.0f}" for iv in pd.cut(features[target], 30).cat.categories])
     if matches is False:

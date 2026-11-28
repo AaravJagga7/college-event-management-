@@ -9,13 +9,9 @@ Evaluates all champion models against strict production performance thresholds:
 ================================================================================
 """
 
-import pytest
-import numpy as np
-import pandas as pd
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import (
-    r2_score, mean_absolute_error, mean_squared_error,
-    f1_score, roc_auc_score, accuracy_score, mean_absolute_percentage_error
+    r2_score, mean_absolute_error, f1_score, roc_auc_score, accuracy_score, mean_absolute_percentage_error
 )
 from app.registry import registry
 

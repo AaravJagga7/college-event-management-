@@ -12,7 +12,6 @@ import json
 import os
 from datetime import datetime, timezone
 
-import pandas as pd
 
 from mlops_clearml.config import PROJECT_ROOT, load_config
 
@@ -48,7 +47,11 @@ def run(db_path: str, tag: str = "reference-v1", use_clearml: bool = True) -> di
     for key, spec in cfg["models"].items():
         current = store.frame(key)
         if not current.empty:  # budget/room requests also log their internal attendance call: count each booking once
-            current = current[current["endpoint"] == f"/predict/{key}"].reset_index(drop=True)
+            current = current[current["endpoint"] == f"/predict/{key}"]
+            # identical requests (same input_hash, e.g. retries or replays) are counted once: duplicates make
+            # K-S / chi-square tests report drift on unchanged data. Keep the newest, preferring rows with labels.
+            current = (current.assign(_lab=current["actual"].notna()).sort_values(["_lab", "ts"])
+                       .drop_duplicates("input_hash", keep="last").drop(columns="_lab").reset_index(drop=True))
         if current.empty:
             status["models"][key] = {"n": 0, "drift_share": None}
             continue
@@ -81,6 +84,13 @@ def run(db_path: str, tag: str = "reference-v1", use_clearml: bool = True) -> di
                 lab = cur.dropna(subset=["target"])
                 entry["accuracy"] = float(((lab["prediction"] >= 0.5).astype(int) == lab["target"]).mean())
         drift_snap.save_html(os.path.join(OUT, "evidently", f"{key}_drift.html"))
+        try:  # Evidently UI (evidently ui --workspace evidently_workspace)
+            from mlops_lifecycle.monitoring import save_to_workspace
+            snaps = {"drift": drift_snap, **({"performance": snap} if spec["kind"] == "regression" and entry["labelled"] >= 30 else {})}
+            save_to_workspace(os.path.join(PROJECT_ROOT, "evidently_workspace"), f"rvce-serving-{key}", snaps,
+                              status["evaluated_at"].replace(":", ""))
+        except Exception as exc:
+            print(f"evidently workspace notice ({key}): {exc}")
         status["models"][key] = entry
         if task is not None:
             for k, v in entry.items():

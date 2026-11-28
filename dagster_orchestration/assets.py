@@ -19,7 +19,6 @@ import json
 import time
 import hashlib
 from datetime import datetime
-from typing import Dict, Any, Tuple
 
 import numpy as np
 import pandas as pd
@@ -34,23 +33,19 @@ from dagster import (
 )
 from pydantic import Field as PydanticField
 from sklearn.model_selection import train_test_split
-from sklearn.tree import DecisionTreeRegressor, DecisionTreeClassifier
 from sklearn.ensemble import (
-    RandomForestRegressor, RandomForestClassifier,
-    GradientBoostingRegressor, GradientBoostingClassifier
+    RandomForestClassifier,
+    GradientBoostingRegressor
 )
 from sklearn.metrics import (
     r2_score, mean_absolute_error, mean_squared_error, mean_absolute_percentage_error,
-    accuracy_score, precision_score, recall_score, f1_score, roc_auc_score,
-    confusion_matrix
+    accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
 )
-import aim
 from aim import Run
 from evidently import Report
 from evidently.presets import DataDriftPreset
 
 from dagster_orchestration.resources import LakeFSResource
-from app.registry import registry, ModelStage
 from mlops_lifecycle.tracking import AimRunLogger, get_git_sha, staged_classifier_metrics
 
 REPORTS_DIR = "reports"

@@ -62,7 +62,7 @@ def print_last_run(cfg: Dict[str, Any]) -> None:
     steps = c.tasks.get_all(parent=ctrl.id, only_fields=["name", "status", "last_worker", "hyperparams"], order_by=["created"])
     for t in steps:
         hp = t.hyperparams or {}
-        val = lambda sec, key: getattr((hp.get(sec) or {}).get(key), "value", "")  # noqa: E731
+        val = lambda sec, key, hp=hp: getattr((hp.get(sec) or {}).get(key), "value", "")  # noqa: E731
         print(f"  {t.name:<22} {str(t.status):<10} worker={t.last_worker or 'local':<13} "
               f"lakefs={val('lakefs', 'commit_id')[:12]:<12} {val('registry', 'decision')}")
 

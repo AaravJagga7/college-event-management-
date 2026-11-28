@@ -27,7 +27,6 @@ Re-running is safe: runs are matched by ClearML model id / name and skipped if a
 import argparse
 import json
 import os
-import re
 import shutil
 import sys
 import tempfile

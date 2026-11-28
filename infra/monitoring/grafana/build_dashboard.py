@@ -63,7 +63,7 @@ panels = [
     {"id": next(_id), "type": "row", "title": "Predictions", "gridPos": {"x": 0, "y": 13, "w": 24, "h": 1}, "collapsed": False},
 ]
 y = 14
-for i, (m, unit) in enumerate([("attendance", "short"), ("budget", "currencyINR"), ("room", "percentunit")]):
+for i, (m, _unit) in enumerate([("attendance", "short"), ("budget", "currencyINR"), ("room", "percentunit")]):
     panels.append(panel("bargauge", f"Prediction distribution — {m}", (i * 8, y, 8, 8), [target(
         f'sum by (le) (increase(inference_prediction_value_bucket{{model="{m}"}}[$__range]))', "{{le}}", instant=True, fmt="heatmap")],
         desc="Histogram of predicted values over the selected range",

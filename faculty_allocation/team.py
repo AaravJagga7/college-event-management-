@@ -11,7 +11,7 @@ Candidates are ranked by the faculty-allocation ranker (interest, history, workl
 rules from AllocationState apply to every role, and a teacher gets at most one role per event.
 """
 
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 import pandas as pd
 

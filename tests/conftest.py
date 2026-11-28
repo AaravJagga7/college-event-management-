@@ -20,13 +20,10 @@ if os.environ.get("LAKEFS_TEST_LIVE") != "1":
 
 import pytest
 import pandas as pd
-import numpy as np
-import joblib
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.registry import registry
-from app.services import inference_service
 
 
 @pytest.fixture(scope="session")

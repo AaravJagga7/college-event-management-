@@ -9,7 +9,6 @@ Production monitoring + retraining trigger tests.
 """
 
 import json
-import time
 from types import SimpleNamespace
 
 import numpy as np

@@ -23,8 +23,7 @@ import argparse
 import json
 import os
 import pickle
-import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 import pandas as pd

@@ -13,7 +13,6 @@ import logging
 import os
 import collections
 from contextlib import asynccontextmanager
-from typing import Dict, Any, List
 
 import numpy as np
 try:
@@ -32,7 +31,7 @@ from pydantic import BaseModel, Field
 from app.request_context import set_request_context
 from mlops_lifecycle import dashboard_data
 from mlops_lifecycle.prediction_logger import prediction_logger
-from fastapi.responses import JSONResponse, HTMLResponse, FileResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, FileResponse, PlainTextResponse
 from app.ui import UI_HTML
 from app.jenkins_ui import JENKINS_HTML
 

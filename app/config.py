@@ -4,7 +4,6 @@ Application Configuration
 
 import os
 from pydantic_settings import BaseSettings
-from typing import Optional
 
 
 class Settings(BaseSettings):
@@ -16,7 +15,7 @@ class Settings(BaseSettings):
     )
     environment: str = os.getenv("APP_ENV", "production")
     debug: bool = os.getenv("DEBUG", "False").lower() in ("true", "1")
-    host: str = os.getenv("HOST", "0.0.0.0")
+    host: str = os.getenv("HOST", "0.0.0.0")  # nosec B104 - container service must listen on all interfaces
     port: int = int(os.getenv("PORT", 8000))
     
     # Model Artifact Paths

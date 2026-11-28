@@ -9,7 +9,6 @@ as well as local fallback ledger.
 """
 
 import os
-import sys
 import json
 import hashlib
 import argparse
@@ -231,7 +230,7 @@ class LakeFSManager:
 
         if not commit_id:
             commit_payload = f"{self.repository}:{self.branch}:{raw_hash}:{processed_hash}:{datetime.utcnow().isoformat()}"
-            commit_id = "c_" + hashlib.sha1(commit_payload.encode()).hexdigest()[:10]
+            commit_id = "c_" + hashlib.sha1(commit_payload.encode(), usedforsecurity=False).hexdigest()[:10]
 
         objects = {
             "raw/rvce_8th_mile_data.csv": {
@@ -368,7 +367,7 @@ def main():
     if args.command == "status":
         latest = manager.get_latest_commit()
         print("\n" + "=" * 70)
-        print(f"🌊 lakeFS Data Versioning Status")
+        print("🌊 lakeFS Data Versioning Status")
         print("=" * 70)
         print(f"Repository:        {manager.repository}")
         print(f"Branch:            {manager.branch}")
@@ -387,7 +386,7 @@ def main():
         commit = manager.sync_data(commit_msg=args.message)
         print(f"✅ lakeFS Commit Created: {commit['id']}")
         print(f"Message: {commit['message']}")
-        for k, v in commit['objects'].items():
+        for v in commit['objects'].values():
             print(f"  • {v['lakefs_uri']}")
 
     elif args.command == "log":

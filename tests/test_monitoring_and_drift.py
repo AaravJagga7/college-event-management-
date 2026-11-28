@@ -20,9 +20,7 @@ Comprehensive continuous monitoring and drift detection tests verifying:
 
 import os
 import time
-import pytest
 import numpy as np
-import pandas as pd
 from scipy.stats import ks_2samp, wasserstein_distance
 from scipy.spatial.distance import jensenshannon
 from app.registry import registry
@@ -81,7 +79,7 @@ class TestProductionMonitoringAndDrift:
         prod_sample = df["room_capacity"].iloc[split_idx:].values
 
         ks_stat, p_val = ks_2samp(ref_sample, prod_sample)
-        print(f"\n[Monitoring] KS Two-Sample Drift Test on 'room_capacity':")
+        print("\n[Monitoring] KS Two-Sample Drift Test on 'room_capacity':")
         print(f"  • KS Statistic: {ks_stat:.4f} (Lower = more similar)")
         print(f"  • p-value:      {p_val:.4f} (p > 0.05 indicates no significant distribution change)")
 
@@ -98,7 +96,7 @@ class TestProductionMonitoringAndDrift:
         psi_drifted = calculate_psi(baseline, drifted_sample)
         ks_stat, p_val = ks_2samp(baseline, drifted_sample)
 
-        print(f"\n[Monitoring] Synthetic Anomaly Injection Check:")
+        print("\n[Monitoring] Synthetic Anomaly Injection Check:")
         print(f"  • Drifted PSI:      {psi_drifted:.4f} (Expected >= 0.25)")
         print(f"  • Drifted KS p-val: {p_val:.4e} (Expected < 0.01)")
 
@@ -133,7 +131,7 @@ class TestProductionMonitoringAndDrift:
         p2 = (p2 + 1e-4) / (p2.sum() + 1e-4 * len(p2))
         js_div = jensenshannon(p1, p2)
 
-        print(f"\n[Monitoring] Output Prediction Drift (Concept Drift):")
+        print("\n[Monitoring] Output Prediction Drift (Concept Drift):")
         print(f"  • Wasserstein Distance:     {wd:.4f} (Threshold <= 0.15)")
         print(f"  • Jensen-Shannon Divergence: {js_div:.4f} (Threshold <= 0.25)")
 
@@ -152,7 +150,7 @@ class TestProductionMonitoringAndDrift:
             rates.append(chunk["TARGET_accept"].mean())
 
         rate_spread = max(rates) - min(rates)
-        print(f"\n[Monitoring] Ground Truth Outcome Stability across Windows:")
+        print("\n[Monitoring] Ground Truth Outcome Stability across Windows:")
         for idx, r in enumerate(rates):
             print(f"  • Window {idx + 1}: Approval Rate = {r * 100:.1f}%")
         print(f"  • Window Spread: {rate_spread * 100:.1f}% (Must be <= 30%)")
@@ -207,7 +205,7 @@ class TestProductionMonitoringAndDrift:
         elapsed = time.perf_counter() - t0
         qps = len(batch) / elapsed
 
-        print(f"\n[Performance Benchmark] Batch Throughput:")
+        print("\n[Performance Benchmark] Batch Throughput:")
         print(f"  • Processed {len(batch)} event proposals in {elapsed * 1000:.2f} ms")
         print(f"  • Throughput: {qps:,.0f} queries/sec (Target >= 500 QPS)")
 
@@ -242,4 +240,4 @@ class TestProductionMonitoringAndDrift:
         print(f"  • /health:           {res_h.json()['status']}")
         print(f"  • /ready:            {res_r.json()['status']}")
         print(f"  • /monitoring/stats: Uptime={stats['uptime_seconds']}s, P95={stats['latency_ms']['p95']}ms")
-        print(f"  • /metrics:          Prometheus exposition active")
+        print("  • /metrics:          Prometheus exposition active")

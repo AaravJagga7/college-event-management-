@@ -7,7 +7,6 @@ error handling (422), latency headers, and decision recommendations.
 ================================================================================
 """
 
-import pytest
 
 
 def test_root_endpoint(client):

@@ -28,6 +28,7 @@ from dagster_orchestration.assets import (
 )
 from dagster_orchestration.lifecycle_assets import lifecycle_assets
 from dagster_orchestration.asset_checks import all_asset_checks
+from release_pipeline.job import approve_release_job, release_pipeline_job, rollback_release_job
 from dagster_orchestration.sensors import make_raw_data_update_sensor, make_retraining_trigger_sensor
 from dagster_orchestration.jobs import (
     approval_retraining_job,
@@ -86,7 +87,8 @@ defs = Definitions(
     assets=all_mlops_assets + lifecycle_assets,
     asset_checks=all_asset_checks,
     jobs=[rvce_mlops_job, approval_retraining_job, production_monitoring_job,
-          optuna_sweep_job, manual_approval_job, rollback_job],
+          optuna_sweep_job, manual_approval_job, rollback_job,
+          release_pipeline_job, approve_release_job, rollback_release_job],
     schedules=[daily_mlops_schedule, monitoring_schedule],
     sensors=[raw_data_sensor, retraining_sensor],
     resources={

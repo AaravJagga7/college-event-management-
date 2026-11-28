@@ -1,6 +1,6 @@
 # 🏛️ RVCE 8th Mile Event Intelligence & MLOps Platform
 
-[![MLOps CI/CD Pipeline](https://github.com/AaravJagga7/college-event-management-/actions/workflows/mlops-pipeline.yml/badge.svg)](https://github.com/AaravJagga7/college-event-management-/actions/workflows/mlops-pipeline.yml)
+[![CI](https://github.com/AaravJagga7/college-event-management-/actions/workflows/ci.yml/badge.svg)](https://github.com/AaravJagga7/college-event-management-/actions/workflows/ci.yml)
 [![Vercel Deployment](https://github.com/AaravJagga7/college-event-management-/actions/workflows/vercel-deploy.yml/badge.svg)](https://github.com/AaravJagga7/college-event-management-/actions/workflows/vercel-deploy.yml)
 [![Tests Passing](https://img.shields.io/badge/Tests-45%2F45%20Passing-brightgreen.svg)](tests/)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)](https://www.python.org/)
@@ -145,7 +145,7 @@ event-management/
 │   ├── champion_metrics.json    # Champion model evaluation benchmarks
 │   └── kubeflow_model_registry.json # Exported Kubeflow Model Registry store
 ├── .github/workflows/
-│   ├── mlops-pipeline.yml       # 5-Job GitHub Actions CI/CD Pipeline
+│   ├── ci.yml                   # PR checks: lint, tests, coverage, quality gate, Trivy, image
 │   └── vercel-deploy.yml        # Vercel Production deployment workflow
 ├── runs/college_event_tracking/ # TensorBoard event logs (scalars, hparams, histograms)
 ├── Dockerfile                   # Lean production Docker container (python:3.12-slim)
@@ -407,6 +407,34 @@ department are then assigned to the event's roles.
   `POST /assign/event`; Prometheus/Grafana routing + roles panels; tests in CI/Jenkins.
 
 `./scripts/start_all.sh` starts the whole stack after a reboot. Poster: `docs/poster/rvce_mlops_poster.pdf`.
+
+---
+
+## 🚢 CI/CD and Release Pipeline
+
+**PR checks for `main`** (`.github/workflows/ci.yml`): Lint (ruff) · Unit tests (pytest) · Code coverage (min 65%) ·
+Quality gate, SonarQube-style (bandit security, radon complexity/maintainability, coverage) · Secrets + dependency scan
+(Trivy, pinned by digest) · Docker image build + Trivy image scan. On merge to `main` the image is pushed to
+`ghcr.io/<owner>/rvce-inference`.
+
+**Release** (Dagster job `release_pipeline_job`): the same gates → build → scan → push to the local registry
+(`localhost:5001`) → deploy to staging (secrets from Vault, read-only AppRole) → smoke tests → **manual approval** →
+blue-green canary (10 → 50 → 100%) judged from Prometheus → post-release monitoring. Any failure after traffic moves
+rolls back to the previous colour. `target: rehearsal` runs the same flow on a separate environment.
+
+```bash
+./scripts/monitoring/up.sh                      # Prometheus + Grafana (dashboard "RVCE Release")
+python -m release_pipeline.cli registry-up
+python -m release_pipeline.cli vault-up         # dev-mode Vault: re-run after it restarts
+./start_dagster.sh 3001                          # Launchpad -> release_pipeline_job
+python -m release_pipeline.cli pending
+python -m release_pipeline.cli approve <release_id> --approver <you> --reason "<why>"
+python -m release_pipeline.cli rollback production --reason "<why>"
+```
+
+Scan policy: every secret blocks; in what ships (image and `inference_service/requirements.txt`) every CRITICAL and
+every fixable HIGH blocks. The development/training environment (`ci/lock/requirements.txt`, not shipped) is scanned
+and reported but does not block; it currently has unresolved findings that need a newer Python.
 
 ---
 

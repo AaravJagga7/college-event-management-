@@ -44,13 +44,13 @@ def run():
         latest = lakefs_res.get_latest_commit()
 
         print("\n" + "=" * 80)
-        print(f"🌊 Verified lakeFS Cryptographic Commit:")
+        print("🌊 Verified lakeFS Cryptographic Commit:")
         print("=" * 80)
         print(f"  • Commit ID:     {latest.get('id')}")
         print(f"  • Branch:        {latest.get('branch', 'main')}")
         print(f"  • Message:       {latest.get('message')}")
         print(f"  • Timestamp:     {latest.get('timestamp')}")
-        print(f"  • Tracked Objects:")
+        print("  • Tracked Objects:")
         for k, v in latest.get("objects", {}).items():
             print(f"      - {k:30} -> {v.get('lakefs_uri')}")
         print("=" * 80)

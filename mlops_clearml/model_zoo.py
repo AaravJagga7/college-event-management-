@@ -258,7 +258,6 @@ def run(use_clearml: bool = True, apply: bool = False, register_best: bool = Fal
     if register_best and best["holdout_roc_auc"] > summary["champion_holdout_auc"]:
         from mlops_clearml import compare, registry
         spec = cfg["models"]["room"]
-        X_full, y_full = pd.concat([X_tr, X_te]), pd.concat([y_tr, y_te])
         cand = fitted[best["model"]]
         from sklearn.base import clone
         cand = clone(models[best["model"]]).fit(X_tr, y_tr)  # train split only: the holdout stays unseen for the gate
