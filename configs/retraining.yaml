@@ -1,0 +1,47 @@
+# ==============================================================================
+# Retraining trigger configuration (Part 1)
+# ==============================================================================
+monitoring:
+  schedule:                      # TaskScheduler for the monitoring task
+    hour: 3                      # daily at 03:00 UTC
+    minute: 0
+    weekdays: null               # null = every day; e.g. [monday, thursday]
+  reference_tag: events-v1.0     # lakeFS tag holding the reference (training) data
+  prediction_db: reports/serving/predictions.sqlite
+  models: [attendance, budget]   # regression models monitored for drift + MAE
+  rolling_window: 200            # most recent labelled predictions used for rolling MAE
+  pushgateway_url: http://127.0.0.1:9091
+  report_dir: reports/retraining
+
+decision:
+  dry_run: false                 # true: evaluate + log decisions, never launch
+  rules:
+    drift_share_gt: 0.30         # drifted feature share (Evidently)
+    mae_ratio_gt: 1.20           # rolling MAE > baseline MAE x 1.2 (baseline = champion held-out MAE)
+    new_labeled_rows_gt: 500     # labelled rows since the champion was trained
+    time_rule:
+      enabled: true
+      max_days_since_training: 30          # monthly
+      semester_starts: ["01-06", "07-15"]  # MM-DD: retrain once a new semester has started
+  guards:
+    min_samples_for_drift: 100   # ignore drift below this many current rows
+    min_labeled_for_mae: 50      # ignore rolling MAE below this many labelled rows
+    cooldown_days: 7             # no retrain within 7 days of the last launched one
+
+launch:
+  lakefs_repository: college-event-data
+  base_branch: main
+  branch_prefix: retrain/        # retrain/<YYYYMMDD-HHMMSS>
+  tag_prefix: retrain-           # tag on the retraining data commit
+  production_data_path: processed/production_labeled   # <model>.parquet committed on the retrain branch
+  promotion_mode: staging-only   # challenger stays in staging; promotion is Part 2
+  run_mode: agents               # agents | local
+
+notify:
+  enabled: true
+  smtp_host: 127.0.0.1
+  smtp_port: 1025                # Mailpit (UI http://127.0.0.1:8025)
+  sender: mlops@rvce.local
+  recipients: [mlops-team@rvce.local]
+
+trigger_log: reports/retraining/trigger_log.sqlite

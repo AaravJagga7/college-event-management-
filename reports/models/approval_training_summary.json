@@ -1,0 +1,53 @@
+{
+  "metrics": {
+    "accuracy": 0.8833333333333333,
+    "precision": 0.8984375,
+    "recall": 0.9623430962343096,
+    "f1": 0.9292929292929293,
+    "roc_auc": 0.8903902873996845
+  },
+  "params": {
+    "n_estimators": 150,
+    "max_depth": 10,
+    "min_samples_leaf": 8,
+    "class_weight": null,
+    "random_state": 42,
+    "max_features": "sqrt"
+  },
+  "params_source": "reports/optuna_best_params.json",
+  "features": [
+    "month",
+    "day_of_week",
+    "is_saturday",
+    "week_of_year",
+    "is_exam_season",
+    "hour",
+    "is_afternoon",
+    "duration_min",
+    "lead_days",
+    "type_level",
+    "designation_level",
+    "room_no",
+    "room_capacity",
+    "faculty_event_count",
+    "room_usage_count",
+    "earlier_clash_count",
+    "cat_academic",
+    "cat_cultural",
+    "cat_fun_club",
+    "cat_sports",
+    "cat_technical",
+    "fill_ratio"
+  ],
+  "n_train": 1200,
+  "n_test": 300,
+  "positive_rate": 0.7983333333333333,
+  "git_sha": "21399ca7ead9741fb1ac26ac76d32b30ee4a6d02-dirty",
+  "lakefs_data_commit": "c_f9b82c2eb9",
+  "aim_run_hash": "2cc918e5e89649b3b4a5d71a",
+  "dagster_run_id": "cec1f2e8-0bcf-4d33-8f81-5c5447584c10",
+  "duration_seconds": 1.068,
+  "trigger_reason": "manual",
+  "trigger_details": {},
+  "trained_at": "2026-11-28T08:39:24.208635Z"
+}

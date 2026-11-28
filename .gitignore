@@ -25,9 +25,48 @@ all_images/
 # Candidate model weights
 reports/models/candidate_*.joblib
 
-# Airflow runtime artifacts (keep only the DAG)
-airflow/airflow.db
-airflow/airflow-webserver.pid
-airflow/logs/
-airflow/airflow.cfg
-airflow/webserver_config.py
+# MLOps lifecycle runtime artifacts
+.lakefs/store/
+evidently_workspace/
+reports/prediction_logs/
+reports/monitoring/
+reports/comparison/
+reports/holdout/
+
+# Runtime governance / monitoring state
+reports/governance/
+reports/audit_log.jsonl
+reports/retraining_history.jsonl
+reports/optuna_best_params.json
+.lakefs/server/
+.dagster_home/
+
+# ClearML server credentials (generated)
+infra/clearml-server/.env
+.venv-clearml-agent/
+.clearml-agent/
+.env.inference
+model_cache/
+reports/serving/
+infra/monitoring/.env
+ci/builds/
+infra/jenkins/.env
+.venv-aim/
+backups/
+.aim-ui.log
+.mlflow-dagshub-preview/
+
+# Generated run artifacts (stored in ClearML artifacts / lakeFS, regenerate with the scripts)
+.aim/
+.lakefs/store/
+reports/model_testing/deepchecks/
+reports/drift_degradation/evidently/
+reports/drift_degradation/frames/
+reports/evidently_drift_report.html
+reports/comparison/
+reports/model_zoo/
+reports/retraining/
+.clearml-agent/
+evidently_workspace/
+*.sqlite-wal
+*.sqlite-shm

@@ -30,10 +30,30 @@ class TestDagsterLakeFSOrchestration:
             "approval_model",
             "budget_model",
             "model_quality_gate",
+            "evidently_drift_report",
+            "lakefs_model_registry",
             "kubeflow_model_registry",
             "lakefs_pipeline_commit"
         }
         assert expected_keys.issubset(asset_keys), f"Missing assets in Dagster graph: {expected_keys - asset_keys}"
+
+        # Verify Dagster Asset Checks
+        check_keys = {c.check_key.name for c in defs.asset_checks}
+        expected_checks = {
+            "raw_data_integrity_check",
+            "features_null_integrity_check",
+            "attendance_performance_check",
+            "approval_performance_check",
+            "budget_performance_check",
+            "evidently_drift_check",
+            "lakefs_registry_integrity_check"
+        }
+        assert expected_checks.issubset(check_keys), f"Missing asset checks: {expected_checks - check_keys}"
+
+        # Verify Dagster Sensors
+        sensors = list(defs.sensors)
+        assert len(sensors) >= 1
+        assert any(s.name == "raw_data_update_sensor" for s in sensors)
 
         job = defs.get_job_def("rvce_event_intelligence_dagster_pipeline")
         assert job is not None

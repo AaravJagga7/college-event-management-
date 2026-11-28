@@ -22,8 +22,16 @@ try:
 except ImportError:
     PSUTIL_AVAILABLE = False
 
-from fastapi import FastAPI, HTTPException, Request, status
+import uuid
+from typing import Literal, Optional
+
+from fastapi import FastAPI, Header, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from app.request_context import set_request_context
+from mlops_lifecycle import dashboard_data
+from mlops_lifecycle.prediction_logger import prediction_logger
 from fastapi.responses import JSONResponse, HTMLResponse, FileResponse, PlainTextResponse
 from app.ui import UI_HTML
 from app.jenkins_ui import JENKINS_HTML
@@ -60,6 +68,7 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to pre-warm models: {e}")
     yield
+    prediction_logger.flush()
     logger.info("Shutting down RVCE Event Intelligence inference service.")
 
 
@@ -126,9 +135,12 @@ telemetry = TelemetryTracker()
 async def add_process_time_header(request: Request, call_next):
     """Profiles latency and logs telemetry for every request."""
     start_time = time.time()
+    request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
+    set_request_context(request_id, request.url.path)
     response = await call_next(request)
     process_time = (time.time() - start_time) * 1000
     response.headers["X-Process-Time-Ms"] = f"{process_time:.2f}"
+    response.headers["X-Request-ID"] = request_id
     
     # Exclude high-frequency polling from distorting inference latency
     if not request.url.path.startswith("/monitoring"):
@@ -256,7 +268,7 @@ async def get_monitoring_stats():
             for task in ["attendance", "approval", "budget"]
         },
         "lakefs_lineage": lakefs_meta,
-        "data_drift_status": "NORMAL (No Drift Detected)"
+        "data_drift_status": dashboard_data.latest_drift_status("approval"),
     }
 
 
@@ -451,6 +463,94 @@ async def promote_model_stage(task: str, stage: ModelStage):
 async def get_kubeflow_model_registry():
     """Returns the full Kubeflow Model Registry specification (RegisteredModels, ModelVersions, ModelArtifacts)."""
     return registry.export_kubeflow_registry()
+
+
+@app.post("/reload", tags=["Model Registry"])
+async def reload_models(x_reload_token: Optional[str] = Header(default=None)):
+    """
+    Hot-swaps the served models to the current lakeFS `champion` tags (called by
+    promote_model / manual_approval_job / rollback_job). If RELOAD_TOKEN is set,
+    the X-Reload-Token header must match it.
+    """
+    expected = os.getenv("RELOAD_TOKEN")
+    if expected and x_reload_token != expected:
+        raise HTTPException(status_code=401, detail="invalid reload token")
+    prediction_logger.flush()
+    try:
+        report = registry.reload_models()
+    except Exception as e:
+        logger.error(f"Model reload failed; still serving previous models: {e}")
+        raise HTTPException(status_code=503, detail=f"reload failed, previous models still served: {e}")
+    return {"status": "RELOADED", "models": report, "reloaded_at": datetime.datetime.utcnow().isoformat() + "Z"}
+
+
+class FeedbackRequest(BaseModel):
+    request_id: str = Field(..., description="X-Request-ID returned by the prediction call")
+    task: Literal["approval", "attendance", "budget"] = "approval"
+    label: float = Field(..., description="Ground truth (approval: 0/1, attendance: registrations, budget: INR)")
+
+
+@app.post("/monitoring/flush-logs", tags=["Monitoring"])
+async def flush_prediction_logs():
+    """Writes buffered request/prediction/label rows to Parquet now (before a monitoring run)."""
+    return {"status": "FLUSHED", "files": prediction_logger.flush()}
+
+
+@app.post("/feedback", tags=["Monitoring"])
+async def submit_ground_truth(feedback: FeedbackRequest):
+    """Delayed ground-truth label for a previous prediction; joined on request_id by the monitoring job."""
+    prediction_logger.log_label(request_id=feedback.request_id, task=feedback.task, label=feedback.label)
+    return {"status": "RECORDED", "request_id": feedback.request_id, "task": feedback.task}
+
+
+# ------------------------------------------------------------------------------
+# MLOps lifecycle data for the dashboard (Dagster GraphQL + Aim + lakeFS registry)
+# ------------------------------------------------------------------------------
+@app.get("/api/mlops/champion", tags=["MLOps Dashboard"])
+async def mlops_champion(task: str = "approval"):
+    return dashboard_data.get_champion_info(task)
+
+
+@app.get("/api/mlops/comparison", tags=["MLOps Dashboard"])
+async def mlops_comparison(task: str = "approval"):
+    return dashboard_data.get_champion_vs_challenger(task)
+
+
+@app.get("/api/mlops/trends", tags=["MLOps Dashboard"])
+async def mlops_trends(task: str = "approval", limit: int = 50):
+    return dashboard_data.get_drift_performance_trends(task, limit)
+
+
+@app.get("/api/mlops/retraining", tags=["MLOps Dashboard"])
+async def mlops_retraining(limit: int = 20):
+    return dashboard_data.get_retraining_history(limit)
+
+
+@app.get("/api/mlops/lineage", tags=["MLOps Dashboard"])
+async def mlops_lineage(task: str = "approval"):
+    return dashboard_data.get_lineage(task)
+
+
+@app.get("/api/mlops/registry-status", tags=["MLOps Dashboard"])
+async def mlops_registry_status():
+    return dashboard_data.get_registry_status()
+
+
+@app.get("/api/mlops/risk", tags=["MLOps Dashboard"])
+async def mlops_risk():
+    return dashboard_data.get_risk_checklist()
+
+
+@app.get("/api/dataset/summary", tags=["MLOps Dashboard"])
+async def dataset_summary():
+    """Real KPIs computed from the booking dataset, including its provenance (synthetic vs recorded)."""
+    from app.dataset_summary import get_dataset_summary
+    return get_dataset_summary()
+
+
+@app.get("/api/mlops/governance", tags=["MLOps Dashboard"])
+async def mlops_governance(task: str = "approval", limit: int = 30):
+    return dashboard_data.get_governance_log(task, limit)
 
 
 # ------------------------------------------------------------------------------

@@ -1,0 +1,95 @@
+# Model Card — {{ details.display_name }} ({{ details.version }})
+
+> Generated {{ generated_at }} by Dagster run `{{ lineage.dagster_run_id or "n/a" }}`. This file is committed to lakeFS next to `model.pkl`.
+
+## 1. Model details
+
+| Field | Value |
+|---|---|
+| Registry name | `{{ details.model_name }}` |
+| Version | {{ details.version }} |
+| Algorithm | {{ details.algorithm }} |
+| Task | {{ details.task }} (target `{{ details.target }}`) |
+| Features | {{ details.feature_count }} |
+| Owner | {{ owner }} |
+| Git commit | `{{ lineage.git_sha }}` |
+| Aim run | `{{ lineage.aim_run_hash or "n/a" }}` |
+
+**Hyperparameters**
+
+{% for k, v in details.params | dictsort %}- `{{ k }}`: {{ v }}
+{% endfor %}
+
+## 2. Intended use
+
+{{ intended_use.summary }}
+
+- **Primary users:** {{ intended_use.users }}
+- **In scope:** {{ intended_use.in_scope }}
+- **Out of scope:** {{ intended_use.out_of_scope }}
+
+## 3. Training data
+
+| Field | Value |
+|---|---|
+| lakeFS data commit | `{{ training_data.data_commit }}` |
+| Dataset URI | `{{ training_data.uri }}` |
+| Rows (train / held-out) | {{ training_data.n_train }} / {{ training_data.n_test }} |
+| Positive rate (train) | {{ "%.1f" | format(training_data.positive_rate * 100) }}% |
+| Split | {{ training_data.split }} |
+
+## 4. Overall metrics (held-out set)
+
+| Metric | Value |
+|---|---|
+{% for k, v in metrics | dictsort %}| {{ k }} | {{ "%.4f" | format(v) if v is number else v }} |
+{% endfor %}
+
+## 5. Per-segment metrics ({{ segment_column }})
+
+| Segment | n | Accuracy | F1 | ROC-AUC | Selection rate |
+|---|---|---|---|---|---|
+{% for s in segments %}| {{ s.segment }} | {{ s.n }} | {{ "%.3f" | format(s.accuracy) }} | {{ "%.3f" | format(s.f1) }} | {{ "%.3f" | format(s.roc_auc) if s.roc_auc is not none else "n/a" }} | {{ "%.3f" | format(s.selection_rate) }} |
+{% endfor %}
+
+## 6. Fairness ({{ fairness.column }})
+
+- **Disparate impact ratio** (min / max selection rate): **{{ "%.3f" | format(fairness.disparate_impact) }}** — disparate-impact rule {{ "PASSED" if fairness.passes_four_fifths else "FAILED" }} (threshold {{ "%.2f" | format(fairness.threshold | default(0.8)) }})
+- **Equal opportunity gap** (max − min TPR): **{{ "%.3f" | format(fairness.equal_opportunity_gap) }}**
+- Lowest selection rate: `{{ fairness.min_group }}`; highest: `{{ fairness.max_group }}`
+
+## 7. Limitations
+
+{% for item in limitations %}- {{ item }}
+{% endfor %}
+
+## 8. Drift status
+
+| Field | Value |
+|---|---|
+| Status | **{{ drift.status }}** |
+| Drift share | {{ drift.drift_share if drift.drift_share is not none else "n/a" }} |
+| Drifted columns | {{ drift.drifted_columns if drift.drifted_columns is not none else "n/a" }} |
+| Source | {{ drift.source }} |
+
+## 9. Retraining policy
+
+Retraining is triggered automatically by the `retraining_trigger_sensor` when **any** of the following holds, subject to a {{ retraining.cooldown_hours }}h cooldown:
+
+- Evidently drift share > **{{ retraining.drift_share_threshold }}**
+- Production accuracy drops more than **{{ (retraining.accuracy_drop_threshold * 100) | round(1) }}%** relative to the champion
+- **{{ retraining.new_rows_threshold }}** or more new rows arrive in the raw dataset
+
+Every retrained model must pass the `beats_champion` gate ({{ comparison.primary_metric }} ≥ +{{ comparison.min_improvement }}, latency and size regress ≤ {{ comparison.max_latency_regression_pct }}% / {{ comparison.max_size_regression_pct }}%) before promotion.
+
+## 10. Owner & contact
+
+{{ owner }}
+
+## 11. Version history
+
+| Version | Commit | Registered | Roles | {{ comparison.primary_metric }} |
+|---|---|---|---|---|
+{% for v in version_history %}| {{ v.version }} | `{{ v.commit_id[:12] }}` | {{ v.created_at }} | {{ v.tags | join(", ") if v.tags else "—" }} | {{ "%.4f" | format(v.metrics[comparison.primary_metric]) if v.metrics.get(comparison.primary_metric) is number else "n/a" }} |
+{% else %}| {{ details.version }} | (this version) | {{ generated_at }} | challenger | {{ "%.4f" | format(metrics[comparison.primary_metric]) if metrics.get(comparison.primary_metric) is number else "n/a" }} |
+{% endfor %}

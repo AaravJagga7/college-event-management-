@@ -4,7 +4,7 @@
 version: 1
 
 server:
-  endpoint_url: "http://localhost:8000/api/v1"
+  endpoint_url: "http://127.0.0.1:8020/api/v1"  # started by ./start_lakefs.sh
   # Set via environment variables:
   # LAKEFS_ACCESS_KEY_ID
   # LAKEFS_SECRET_ACCESS_KEY
@@ -12,7 +12,7 @@ server:
 repository:
   name: "college-event-data"
   default_branch: "main"
-  storage_namespace: "s3://college-event-bucket/lakefs"
+  storage_namespace: "local://college-event-data"
 
 branches:
   production: "main"
@@ -29,7 +29,7 @@ datasets:
     description: "Engineered feature dataset containing 25 spatio-temporal features."
 
 lakectl_commands:
-  init_repo: "lakectl repo create lakefs://college-event-data s3://college-event-bucket/lakefs"
+  init_repo: "lakectl repo create lakefs://college-event-data local://college-event-data"
   upload_raw: "lakectl fs upload -s rvce_8th_mile_data.csv lakefs://college-event-data/main/raw/rvce_8th_mile_data.csv"
   upload_features: "lakectl fs upload -s features_ready.csv lakefs://college-event-data/main/processed/features_ready.csv"
   commit: "lakectl commit lakefs://college-event-data/main -m 'Ingest raw data and features'"

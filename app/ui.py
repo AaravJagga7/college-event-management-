@@ -135,7 +135,8 @@ UI_HTML = """<!DOCTYPE html>
     <div class="border-b border-slate-100 pb-4 mb-5 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-sm md:text-base font-semibold text-slate-700">
-          Dashboard <span class="font-normal text-slate-500">(RVCE 8th Mile Festival &amp; New Student Orientation — Wed, Jan 1, 2025 8:00 AM – Mon, May 31, 2027 1:00 PM)</span>
+          Dashboard <span class="font-normal text-slate-500">(RVCE 8th Mile Festival — <span id="dataRange">loading…</span>)</span>
+          <span id="provenancePill" class="hidden ml-1 align-middle inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200"><i class="fa-solid fa-flask text-[10px]"></i> Synthetic dataset</span>
         </h1>
         <div class="mt-2.5 flex flex-wrap items-center gap-2">
           <button onclick="toggleTextView()" id="toggleViewBtn" class="btn-olive">
@@ -157,11 +158,11 @@ UI_HTML = """<!DOCTYPE html>
 
       <!-- Live Service Telemetry Status Badge -->
       <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg text-xs">
-        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-        <span class="text-slate-600">Kubeflow Registry: <strong class="text-emerald-700">Live (v1alpha3)</strong></span>
+        <span id="registryDot" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
+        <span class="text-slate-600">lakeFS Registry: <strong id="registryStatus" class="text-slate-500">checking…</strong></span>
         <span class="text-slate-300">|</span>
         <span class="text-slate-500">P95 SLA:</span>
-        <span class="font-mono font-bold text-teal-700" id="liveP95">16.4ms</span>
+        <span class="font-mono font-bold text-teal-700" id="liveP95">—</span>
       </div>
     </div>
 
@@ -173,17 +174,17 @@ UI_HTML = """<!DOCTYPE html>
       <!-- 1. TOP 5 KPI SUMMARY METRIC TILES (EXACT ROW MATCH TO SCREENSHOT) -->
       <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         
-        <!-- Tile 1: UNIQUE USERS -->
+        <!-- Tile 1: BOOKINGS -->
         <div class="dashboard-card p-4 flex items-center justify-between">
           <div class="icon-badge">
             <div class="icon-badge-inner">
-              <i class="fa-solid fa-id-card"></i>
+              <i class="fa-solid fa-calendar-check"></i>
             </div>
           </div>
           <div class="text-right">
-            <div class="text-[11px] font-bold tracking-wider text-slate-500 uppercase">UNIQUE USERS</div>
-            <div class="text-2xl md:text-3xl font-extrabold text-slate-800 mt-0.5">14</div>
-            <div class="text-[11px] text-slate-400 mt-1">12 Faculty Leads</div>
+            <div class="text-[11px] font-bold tracking-wider text-slate-500 uppercase">BOOKINGS</div>
+            <div class="text-2xl md:text-3xl font-extrabold text-slate-800 mt-0.5" id="kpiBookings">—</div>
+            <div class="text-[11px] text-slate-400 mt-1" id="kpiBookingsSub">&nbsp;</div>
           </div>
         </div>
 
@@ -196,12 +197,12 @@ UI_HTML = """<!DOCTYPE html>
           </div>
           <div class="text-right">
             <div class="text-[11px] font-bold tracking-wider text-slate-500 uppercase">REGISTRATIONS</div>
-            <div class="text-2xl md:text-3xl font-extrabold text-slate-800 mt-0.5">11</div>
-            <div class="text-[11px] text-slate-400 mt-1">14 Unique Users</div>
+            <div class="text-2xl md:text-3xl font-extrabold text-slate-800 mt-0.5" id="kpiRegistrations">—</div>
+            <div class="text-[11px] text-slate-400 mt-1" id="kpiRegistrationsSub">&nbsp;</div>
           </div>
         </div>
 
-        <!-- Tile 3: CHECKED IN -->
+        <!-- Tile 3: ACCEPTED -->
         <div class="dashboard-card p-4 flex items-center justify-between">
           <div class="icon-badge">
             <div class="icon-badge-inner">
@@ -209,37 +210,37 @@ UI_HTML = """<!DOCTYPE html>
             </div>
           </div>
           <div class="text-right">
-            <div class="text-[11px] font-bold tracking-wider text-slate-500 uppercase">CHECKED IN</div>
-            <div class="text-2xl md:text-3xl font-extrabold text-slate-800 mt-0.5">12</div>
-            <div class="text-[11px] text-slate-400 mt-1">Out of 11 Registrations</div>
+            <div class="text-[11px] font-bold tracking-wider text-slate-500 uppercase">ACCEPTED</div>
+            <div class="text-2xl md:text-3xl font-extrabold text-slate-800 mt-0.5" id="kpiAccepted">—</div>
+            <div class="text-[11px] text-slate-400 mt-1" id="kpiAcceptedSub">&nbsp;</div>
           </div>
         </div>
 
-        <!-- Tile 4: CHECKED OUT -->
+        <!-- Tile 4: REJECTED -->
         <div class="dashboard-card p-4 flex items-center justify-between">
           <div class="icon-badge">
             <div class="icon-badge-inner">
-              <i class="fa-solid fa-arrow-right-from-bracket"></i>
+              <i class="fa-solid fa-ban"></i>
             </div>
           </div>
           <div class="text-right">
-            <div class="text-[11px] font-bold tracking-wider text-slate-500 uppercase">CHECKED OUT</div>
-            <div class="text-2xl md:text-3xl font-extrabold text-slate-800 mt-0.5">2</div>
-            <div class="text-[11px] text-slate-400 mt-1">Out of 11 Registrations</div>
+            <div class="text-[11px] font-bold tracking-wider text-slate-500 uppercase">REJECTED</div>
+            <div class="text-2xl md:text-3xl font-extrabold text-slate-800 mt-0.5" id="kpiRejected">—</div>
+            <div class="text-[11px] text-slate-400 mt-1" id="kpiRejectedSub">&nbsp;</div>
           </div>
         </div>
 
-        <!-- Tile 5: NO SHOW -->
+        <!-- Tile 5: OVER CAPACITY -->
         <div class="dashboard-card p-4 flex items-center justify-between">
           <div class="icon-badge">
             <div class="icon-badge-inner">
-              <i class="fa-solid fa-eye-slash"></i>
+              <i class="fa-solid fa-people-group"></i>
             </div>
           </div>
           <div class="text-right">
-            <div class="text-[11px] font-bold tracking-wider text-slate-500 uppercase">NO SHOW</div>
-            <div class="text-2xl md:text-3xl font-extrabold text-slate-800 mt-0.5">1</div>
-            <div class="text-[11px] text-slate-400 mt-1">Out of 11 Registrations</div>
+            <div class="text-[11px] font-bold tracking-wider text-slate-500 uppercase">OVER CAPACITY</div>
+            <div class="text-2xl md:text-3xl font-extrabold text-slate-800 mt-0.5" id="kpiOvercap">—</div>
+            <div class="text-[11px] text-slate-400 mt-1" id="kpiOvercapSub">&nbsp;</div>
           </div>
         </div>
 
@@ -253,15 +254,15 @@ UI_HTML = """<!DOCTYPE html>
           <div>
             <div class="flex items-center justify-between mb-1">
               <h2 class="text-base font-bold text-slate-800">Registrations</h2>
-              <button onclick="copyCardData('Registrations', '11 total bookings over 10 active registration days across Jan 28, Feb 24, May 19, Sep 4')" class="btn-copy">
+              <button onclick="copyCardData('Registrations', document.getElementById('regCopy').innerText)" class="btn-copy">
                 Copy
               </button>
             </div>
             
             <p class="text-xs text-slate-500 flex items-center gap-1.5 mb-4">
-              Registrations took place over
+              <span id="regCopy">Bookings took place over</span>
               <span class="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                <i class="fa-regular fa-calendar text-[11px]"></i> 10 days
+                <i class="fa-regular fa-calendar text-[11px]"></i> <span id="activeDays">—</span> days
               </span>
             </p>
           </div>
@@ -278,8 +279,8 @@ UI_HTML = """<!DOCTYPE html>
           </div>
 
           <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-            <span>Peak Day: <strong class="text-slate-700">May 19 (Main Stage)</strong></span>
-            <span>Turnout: <strong class="text-teal-600">92% Capacity</strong></span>
+            <span>Peak Day: <strong class="text-slate-700" id="peakDay">—</strong></span>
+            <span>Median fill: <strong class="text-teal-600" id="medianFill">—</strong></span>
           </div>
         </div>
 
@@ -287,62 +288,52 @@ UI_HTML = """<!DOCTYPE html>
         <div class="dashboard-card p-5 flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between mb-1">
-              <h2 class="text-base font-bold text-slate-800">Years Of Graduation</h2>
-              <button onclick="copyCardData('Years Of Graduation', 'Attendees represented 4 Years of Graduation: 2027 (10%), 2025 (10%), 2022 (15%), Unknown/Other (65%)')" class="btn-copy">
+              <h2 class="text-base font-bold text-slate-800">Event Categories</h2>
+              <button onclick="copyCardData('Event Categories', document.getElementById('catLegend').innerText)" class="btn-copy">
                 Copy
               </button>
             </div>
             
             <p class="text-xs text-slate-500 flex items-center gap-1.5 mb-4">
-              Your attendees represented
+              Bookings span
               <span class="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                <i class="fa-regular fa-calendar text-[11px]"></i> 4 Years of Graduation
+                <i class="fa-solid fa-masks-theater text-[11px]"></i> <span id="catCount">—</span> Categories
               </span>
             </p>
           </div>
 
           <!-- Pie / Donut Chart Container -->
           <div class="relative w-full h-[220px] flex items-center justify-center">
-            <canvas id="graduationDonutChart"></canvas>
+            <canvas id="categoryDonutChart"></canvas>
           </div>
 
-          <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between text-[11px] text-slate-500 gap-1">
-            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#4ecdc4]"></span> Unknown (65%)</span>
-            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#ced6e0]"></span> 2022 (15%)</span>
-            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#2f3542]"></span> 2025 (10%)</span>
-            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#ff4757]"></span> 2027 (10%)</span>
-          </div>
+          <div id="catLegend" class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between text-[11px] text-slate-500 gap-1"></div>
         </div>
 
         <!-- Card 3: Account Types Donut Chart -->
         <div class="dashboard-card p-5 flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between mb-1">
-              <h2 class="text-base font-bold text-slate-800">Account Types</h2>
-              <button onclick="copyCardData('Account Types', 'Attendees represented 4 Account Types: Undergraduate Students (55%), Graduate Students (20%), Faculty/Staff (15%), External/Parents (10%)')" class="btn-copy">
+              <h2 class="text-base font-bold text-slate-800">Faculty Designations</h2>
+              <button onclick="copyCardData('Faculty Designations', document.getElementById('desigLegend').innerText)" class="btn-copy">
                 Copy
               </button>
             </div>
             
             <p class="text-xs text-slate-500 flex items-center gap-1.5 mb-4">
-              Your attendees represented
+              Requested by
               <span class="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                <i class="fa-solid fa-user-group text-[11px]"></i> 4 Account Types
+                <i class="fa-solid fa-user-group text-[11px]"></i> <span id="facultyCount">—</span> Faculty
               </span>
             </p>
           </div>
 
           <!-- Pie / Donut Chart Container -->
           <div class="relative w-full h-[220px] flex items-center justify-center">
-            <canvas id="accountTypesDonutChart"></canvas>
+            <canvas id="designationDonutChart"></canvas>
           </div>
 
-          <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between text-[11px] text-slate-500 gap-1">
-            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#4ecdc4]"></span> Undergrad (55%)</span>
-            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#ff4757]"></span> Graduate (20%)</span>
-            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#2f3542]"></span> Faculty/Staff (15%)</span>
-            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#ced6e0]"></span> Parent/Guest (10%)</span>
-          </div>
+          <div id="desigLegend" class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between text-[11px] text-slate-500 gap-1"></div>
         </div>
 
       </div>
@@ -352,15 +343,15 @@ UI_HTML = """<!DOCTYPE html>
         <div>
           <div class="flex items-center gap-2">
             <span class="px-2 py-0.5 rounded bg-teal-500/20 text-teal-300 font-mono text-xs font-semibold border border-teal-500/30">
-              KUBEFLOW MODEL REGISTRY
+              LAKEFS MODEL REGISTRY
             </span>
-            <span class="text-xs text-slate-300">Spec Version: v1alpha3</span>
+            <span class="text-xs text-slate-300" id="bannerChampion">Champion: —</span>
           </div>
           <h3 class="text-sm md:text-base font-bold text-white mt-1">
             Triple-Task Champion Suite: Attendance, Booking Approval &amp; Budget Optimization
           </h3>
           <p class="text-xs text-slate-300 mt-0.5">
-            100% Quality Gates Passed (45/45 Unit, Risk, Behavioral &amp; Drift Tests Green).
+            <span id="bannerGates">Loading gate status…</span>
           </p>
         </div>
         
@@ -371,6 +362,105 @@ UI_HTML = """<!DOCTYPE html>
           <a href="/registry/kubeflow" target="_blank" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg border border-slate-700 transition">
             View KFMR JSON
           </a>
+        </div>
+      </div>
+
+      <!-- 4. MODEL LIFECYCLE: CHAMPION / CHALLENGER / DRIFT / RETRAINING / LINEAGE / GOVERNANCE -->
+      <div id="mlopsLifecycle" class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-slate-800">Model Lifecycle <span class="font-normal text-slate-500 text-sm">(Booking Approval · lakeFS Registry)</span></h2>
+          <span id="mlopsSource" class="text-[11px] text-slate-400 font-mono"></span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- Champion + model card -->
+          <div class="dashboard-card p-5 flex flex-col">
+            <div class="flex items-center justify-between mb-1">
+              <h2 class="text-base font-bold text-slate-800">Current Champion</h2>
+              <button onclick="copyCardData('Champion', document.getElementById('champSummary').innerText)" class="btn-copy">Copy</button>
+            </div>
+            <p class="text-xs text-slate-500 flex items-center gap-1.5 mb-3">
+              Serving
+              <span id="champVersionPill" class="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                <i class="fa-solid fa-trophy text-[11px]"></i> <span id="champVersion">—</span>
+              </span>
+            </p>
+            <div id="champSummary" class="grid grid-cols-3 gap-2 text-center font-mono">
+              <div class="p-2 bg-slate-50 rounded border border-slate-200"><div class="text-[10px] text-slate-400 uppercase font-sans">ROC-AUC</div><div class="text-base font-bold text-slate-800" id="champAuc">--</div></div>
+              <div class="p-2 bg-slate-50 rounded border border-slate-200"><div class="text-[10px] text-slate-400 uppercase font-sans">F1</div><div class="text-base font-bold text-slate-800" id="champF1">--</div></div>
+              <div class="p-2 bg-slate-50 rounded border border-slate-200"><div class="text-[10px] text-slate-400 uppercase font-sans">Accuracy</div><div class="text-base font-bold text-slate-800" id="champAcc">--</div></div>
+            </div>
+            <div class="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+              <span>Commit: <strong class="text-slate-700 font-mono" id="champCommit">—</strong></span>
+              <button onclick="document.getElementById('modelCardBox').classList.toggle('hidden')" class="text-teal-700 font-semibold hover:underline">View Model Card</button>
+            </div>
+            <pre id="modelCardBox" class="hidden mt-3 max-h-[320px] overflow-y-auto p-3 bg-slate-50 border border-slate-200 rounded font-mono text-[10.5px] leading-relaxed whitespace-pre-wrap text-slate-700"></pre>
+          </div>
+
+          <!-- Champion vs challenger -->
+          <div class="dashboard-card p-5 flex flex-col">
+            <div class="flex items-center justify-between mb-1">
+              <h2 class="text-base font-bold text-slate-800">Champion vs Challenger</h2>
+              <span id="gateBadge" class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-500 border border-slate-200">NO GATE RUN</span>
+            </div>
+            <p class="text-xs text-slate-500 mb-3" id="gateReason">beats_champion: same held-out set, ROC-AUC ≥ +0.01, latency &amp; size ≤ +10%</p>
+            <div class="relative w-full h-[170px]"><canvas id="comparisonChart"></canvas></div>
+            <table class="w-full text-[11px] mt-3 font-mono">
+              <thead><tr class="text-slate-400 text-left border-b border-slate-100"><th class="py-1 font-sans">Metric</th><th>Champion</th><th>Challenger</th><th>Δ</th><th></th></tr></thead>
+              <tbody id="comparisonRows"></tbody>
+            </table>
+          </div>
+
+          <!-- Drift & performance trend -->
+          <div class="dashboard-card p-5 flex flex-col">
+            <div class="flex items-center justify-between mb-1">
+              <h2 class="text-base font-bold text-slate-800">Drift &amp; Performance</h2>
+              <button onclick="copyCardData('Drift', document.getElementById('driftFooter').innerText)" class="btn-copy">Copy</button>
+            </div>
+            <p class="text-xs text-slate-500 flex items-center gap-1.5 mb-3">
+              Retrain when drift share &gt;
+              <span class="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                <i class="fa-solid fa-wave-square text-[11px]"></i> <span id="driftThreshold">—</span>
+              </span>
+            </p>
+            <div class="relative w-full h-[200px]"><canvas id="driftTrendChart"></canvas></div>
+            <div id="driftFooter" class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+              <span>Latest drift: <strong class="text-slate-700" id="driftLatest">—</strong></span>
+              <span>Accuracy: <strong class="text-teal-600" id="accLatest">—</strong></span>
+              <span>Labelled: <strong class="text-slate-700" id="labelCoverage">—</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- Retraining history -->
+          <div class="dashboard-card p-5">
+            <h2 class="text-base font-bold text-slate-800 mb-3">Retraining History</h2>
+            <table class="w-full text-[11px]">
+              <thead><tr class="text-slate-400 text-left border-b border-slate-100"><th class="py-1">When</th><th>Trigger</th><th>Status</th></tr></thead>
+              <tbody id="retrainRows"><tr><td colspan="3" class="py-2 text-slate-400">No sensor-triggered retraining yet.</td></tr></tbody>
+            </table>
+          </div>
+
+          <!-- Lineage -->
+          <div class="dashboard-card p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-base font-bold text-slate-800">Lineage</h2>
+              <button onclick="copyCardData('Lineage', document.getElementById('lineageList').innerText)" class="btn-copy">Copy</button>
+            </div>
+            <dl id="lineageList" class="text-[11px] space-y-1.5 font-mono text-slate-700"></dl>
+          </div>
+
+          <!-- Governance -->
+          <div class="dashboard-card p-5">
+            <h2 class="text-base font-bold text-slate-800 mb-3">Governance · Audit Log</h2>
+            <div class="max-h-[230px] overflow-y-auto">
+              <table class="w-full text-[11px]">
+                <thead><tr class="text-slate-400 text-left border-b border-slate-100"><th class="py-1">When</th><th>Action</th><th>Actor</th><th>Reason</th></tr></thead>
+                <tbody id="auditRows"><tr><td colspan="4" class="py-2 text-slate-400">No governance events yet.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -385,51 +475,7 @@ UI_HTML = """<!DOCTYPE html>
           <span class="font-bold text-slate-900 text-sm">=== EXECUTIVE TEXT AUDIT SUMMARY (RVCE 8TH MILE) ===</span>
           <button onclick="copyTextSummary()" class="btn-copy">Copy All Text</button>
         </div>
-        <pre id="rawTextContent">
-DASHBOARD AUDIT SPECIFICATION:
-================================================================================
-Event:             RVCE 8th Mile Festival &amp; New Student Orientation
-Time Window:       Wed, Jan 1, 2025 8:00 AM – Mon, May 31, 2027 1:00 PM
-Environment:       Production (FastAPI + Kubeflow Model Registry + Airflow)
-
-KEY PERFORMANCE INDICATORS (KPIs):
---------------------------------------------------------------------------------
-• Unique Users:                     14
-• Total Registrations / Bookings:   11 (14 Unique Users represented)
-• Checked In (Approved):            12 (Out of 11 Registrations)
-• Checked Out (Room Conflicts):     2  (Out of 11 Registrations)
-• No Show (Overcapacity Suppressed):1  (Out of 11 Registrations)
-
-EVENT DURATION &amp; REGISTRATION ACTIVITY:
---------------------------------------------------------------------------------
-• Active Registration Period:       10 Days
-• Peak Traffic Dates:               January 28, February 24, May 19, September 4
-• Highest Turnout Hub:              Main Stage / IEM Auditorium (Capacity: 350-500)
-
-GRADUATION YEAR DISTRIBUTION (ATTENDEES):
---------------------------------------------------------------------------------
-• Batch 2027:                       10%
-• Batch 2025:                       10%
-• Batch 2022:                       15%
-• Unknown / General Campus:         65%
-
-ACCOUNT &amp; ATTENDEE ROLE PROFILE:
---------------------------------------------------------------------------------
-• Undergraduate Students:           55%
-• Graduate / PG Students:           20%
-• Faculty &amp; Club Coordinators:      15%
-• Parent / External Guests:         10%
-
-ML MODEL VALIDATION &amp; DRIFT BENCHMARKS:
---------------------------------------------------------------------------------
-• Attendance Regressor (Task A):    R² = 0.8573 | MAE = 83.15 students
-• Approval Classifier (Task B):     ROC-AUC = 0.8694 | F1 = 0.9183 | Acc = 86.0%
-• Budget Regressor (Task C):        R² = 0.9991 | MAE = ₹3,686.96 | MAPE = 3.63%
-• P95 Single-Sample Inference SLA:  16.4 ms (Threshold <= 25.0 ms)
-• Population Stability Index (PSI): room_capacity = 0.0228 (STABLE, < 0.25)
-• Disparate Impact (Four-Fifths):   Academic (0.95), Cultural (0.91), Tech (0.93)
-================================================================================
-        </pre>
+        <pre id="rawTextContent">Loading live summary…</pre>
       </div>
     </div>
 
@@ -665,104 +711,257 @@ ML MODEL VALIDATION &amp; DRIFT BENCHMARKS:
     }
 
     // ========================================================================
-    // INITIALIZE CHARTS MATCHING SCREENSHOT EXACTLY
+    // 8. MODEL LIFECYCLE SECTION (/api/mlops/*)
     // ========================================================================
-    window.addEventListener("DOMContentLoaded", () => {
-      
-      // Chart 1: Registrations Timeline Bar Chart (Teal & Charcoal alternating bars)
-      const ctxBar = document.getElementById("registrationsBarChart").getContext("2d");
-      new Chart(ctxBar, {
+    const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+    const fmt = (v, d = 4) => (typeof v === "number" ? v.toFixed(d) : "—");
+    const short = (v) => (v ? esc(String(v).slice(0, 12)) : "—");
+    const when = (t) => {
+      if (!t) return "—";
+      const d = typeof t === "number" ? new Date(t * (t < 1e12 ? 1000 : 1)) : new Date(t);
+      return isNaN(d) ? esc(t) : d.toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
+    };
+    const pill = (text, tone) => {
+      const tones = {
+        ok: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        bad: "bg-rose-50 text-rose-700 border-rose-200",
+        info: "bg-sky-50 text-sky-700 border-sky-200",
+        muted: "bg-slate-100 text-slate-600 border-slate-200"
+      };
+      return `<span class="inline-block px-1.5 py-0.5 rounded border font-semibold ${tones[tone] || tones.muted}">${esc(text)}</span>`;
+    };
+    async function getJson(path) {
+      try { const r = await fetch(path); return r.ok ? await r.json() : null; } catch (e) { return null; }
+    }
+
+    async function loadMlopsLifecycle() {
+      const [champ, cmp, trends, retrain, lineage, gov] = await Promise.all([
+        getJson("/api/mlops/champion"), getJson("/api/mlops/comparison"), getJson("/api/mlops/trends"),
+        getJson("/api/mlops/retraining"), getJson("/api/mlops/lineage"), getJson("/api/mlops/governance")
+      ]);
+      renderChampion(champ); renderComparison(cmp); renderTrends(trends);
+      renderRetraining(retrain); renderLineage(lineage); renderGovernance(gov);
+      document.getElementById("mlopsSource").innerText = trends ? `trends: ${trends.source}` : "";
+    }
+
+    function renderChampion(data) {
+      const c = data && data.champion;
+      if (!c) { document.getElementById("champVersion").innerText = "no champion yet"; return; }
+      document.getElementById("champVersion").innerText = `${c.model_name} ${c.version}`;
+      document.getElementById("champAuc").innerText = fmt(c.metrics.roc_auc, 3);
+      document.getElementById("champF1").innerText = fmt(c.metrics.f1, 3);
+      document.getElementById("champAcc").innerText = typeof c.metrics.accuracy === "number" ? `${(c.metrics.accuracy * 100).toFixed(1)}%` : "—";
+      document.getElementById("champCommit").innerText = c.commit_id.slice(0, 12);
+      document.getElementById("modelCardBox").textContent = data.model_card || "";
+    }
+
+    function renderComparison(data) {
+      const gate = data && data.gate;
+      if (!gate) return;
+      const badge = document.getElementById("gateBadge");
+      badge.className = `px-2 py-0.5 rounded text-[11px] font-bold border ${gate.passed ? "bg-emerald-100 text-emerald-800 border-emerald-300" : "bg-rose-100 text-rose-800 border-rose-300"}`;
+      badge.innerText = gate.bootstrap ? "BOOTSTRAP PASS" : (gate.passed ? "GATE PASSED" : "GATE FAILED");
+      document.getElementById("gateReason").innerText = `${gate.challenger_version || ""} vs ${gate.champion_version || "—"}: ${(gate.reasons || []).join("; ")}`;
+      document.getElementById("comparisonRows").innerHTML = (gate.rows || []).map((r) => `
+        <tr class="border-b border-slate-50"><td class="py-1 font-sans text-slate-600">${esc(r.metric)}</td>
+        <td>${esc(r.champion ?? "—")}</td><td>${esc(r.challenger)}</td><td>${esc(r.delta ?? "—")}</td>
+        <td>${r.status === "PASS" ? pill("PASS", "ok") : r.status === "FAIL" ? pill("FAIL", "bad") : ""}</td></tr>`).join("");
+      const q = (gate.rows || []).filter((r) => ["roc_auc", "f1", "accuracy", "precision", "recall"].includes(r.metric));
+      new Chart(document.getElementById("comparisonChart").getContext("2d"), {
         type: "bar",
         data: {
-          labels: [
-            "", "", "January 28", "", "", "",
-            "February 24", "", "", "", "",
-            "May 19", "", "", "", "",
-            "September 4", "", ""
-          ],
-          datasets: [{
-            data: [
-              4, 5, 12, 10, 11, 8, 12, 9, 11, 10, 12,
-              25, 25, 9, 12, 8, 11, 12, 10
-            ],
-            backgroundColor: [
-              "#2f3542", "#4ecdc4", "#2f3542", "#4ecdc4", "#2f3542", "#4ecdc4",
-              "#2f3542", "#4ecdc4", "#2f3542", "#4ecdc4", "#2f3542",
-              "#4ecdc4", "#2f3542", "#4ecdc4", "#2f3542", "#4ecdc4",
-              "#2f3542", "#4ecdc4", "#2f3542"
-            ],
-            borderRadius: 2,
-            barPercentage: 0.65
-          }]
+          labels: q.map((r) => r.metric),
+          datasets: [
+            {label: "Champion", data: q.map((r) => r.champion), backgroundColor: "#2f3542", borderRadius: 2, barPercentage: 0.7},
+            {label: "Challenger", data: q.map((r) => r.challenger), backgroundColor: "#4ecdc4", borderRadius: 2, barPercentage: 0.7}
+          ]
         },
         options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              callbacks: {
-                label: (ctx) => ` Registrations: ${ctx.parsed.y}`
-              }
-            }
-          },
-          scales: {
-            x: {
-              grid: { display: false },
-              ticks: { font: { size: 9 }, color: "#64748b" }
-            },
-            y: {
-              display: false,
-              grid: { display: false }
-            }
-          }
+          responsive: true, maintainAspectRatio: false,
+          plugins: {legend: {display: true, labels: {boxWidth: 10, font: {size: 10}}}},
+          scales: {x: {grid: {display: false}, ticks: {font: {size: 9}, color: "#64748b"}},
+                   y: {min: 0.5, max: 1, ticks: {font: {size: 9}, color: "#94a3b8"}, grid: {color: "#f1f5f9"}}}
         }
       });
+    }
 
-      // Chart 2: Years Of Graduation Donut / Pie Chart (Teal, Dark Slate, Grey, Pink)
-      const ctxDonut1 = document.getElementById("graduationDonutChart").getContext("2d");
-      new Chart(ctxDonut1, {
-        type: "pie",
+    function renderTrends(data) {
+      if (!data) return;
+      const thr = data.thresholds || {};
+      document.getElementById("driftThreshold").innerText = fmt(thr.drift_share_threshold, 2);
+      const pts = (data.points || []).filter((p) => typeof p.drift_share === "number");
+      if (!pts.length) { document.getElementById("driftLatest").innerText = "no monitoring runs"; return; }
+      const last = pts[pts.length - 1];
+      document.getElementById("driftLatest").innerText = fmt(last.drift_share, 3);
+      document.getElementById("accLatest").innerText = typeof last.current_accuracy === "number" ? `${(last.current_accuracy * 100).toFixed(1)}%` : "pending labels";
+      document.getElementById("labelCoverage").innerText = typeof last.label_coverage === "number" ? `${(last.label_coverage * 100).toFixed(0)}%` : "—";
+      new Chart(document.getElementById("driftTrendChart").getContext("2d"), {
+        type: "line",
         data: {
-          labels: ["Unknown (General)", "2022", "2025", "2027"],
-          datasets: [{
-            data: [65, 15, 10, 10],
-            backgroundColor: ["#4ecdc4", "#ced6e0", "#2f3542", "#ff4757"],
-            borderWidth: 2,
-            borderColor: "#ffffff"
-          }]
+          labels: pts.map((p) => when(p.timestamp)),
+          datasets: [
+            {label: "Drift share", data: pts.map((p) => p.drift_share), borderColor: "#ff4757", backgroundColor: "#ff4757", tension: 0.3, pointRadius: 2, yAxisID: "y"},
+            {label: "Accuracy", data: pts.map((p) => p.current_accuracy ?? null), borderColor: "#4ecdc4", backgroundColor: "#4ecdc4", tension: 0.3, pointRadius: 2, spanGaps: true, yAxisID: "y"},
+            {label: "Threshold", data: pts.map(() => thr.drift_share_threshold), borderColor: "#ced6e0", borderDash: [4, 4], pointRadius: 0, yAxisID: "y"}
+          ]
         },
         options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false }
-          }
+          responsive: true, maintainAspectRatio: false,
+          plugins: {legend: {display: true, labels: {boxWidth: 10, font: {size: 10}}}},
+          scales: {x: {grid: {display: false}, ticks: {font: {size: 9}, color: "#64748b", maxTicksLimit: 6}},
+                   y: {min: 0, max: 1, ticks: {font: {size: 9}, color: "#94a3b8"}, grid: {color: "#f1f5f9"}}}
         }
       });
+    }
 
-      // Chart 3: Account Types Donut / Pie Chart
-      const ctxDonut2 = document.getElementById("accountTypesDonutChart").getContext("2d");
-      new Chart(ctxDonut2, {
+    function renderRetraining(data) {
+      const items = (data && data.items) || [];
+      if (!items.length) return;
+      document.getElementById("retrainRows").innerHTML = items.map((r) => `
+        <tr class="border-b border-slate-50"><td class="py-1 text-slate-500">${when(r.started_at)}</td>
+        <td>${(r.reasons || []).filter(Boolean).map((x) => pill(x.replace("_", " "), "info")).join(" ")}</td>
+        <td>${pill(r.status || "—", r.status === "SUCCESS" ? "ok" : r.status === "FAILURE" ? "bad" : "muted")}</td></tr>`).join("");
+    }
+
+    function renderLineage(data) {
+      const l = data && data.lineage;
+      if (!l) { document.getElementById("lineageList").innerHTML = '<div class="text-slate-400 font-sans">No champion yet.</div>'; return; }
+      const aim = data.aim_run || {}, run = data.dagster_run || {};
+      const rows = [
+        ["Model", `${esc(l.model_version)} · ${short(l.model_commit)}`],
+        ["Git SHA", short(l.git_sha)],
+        ["Data commit", short(l.data_commit)],
+        ["Aim run", `${short(l.aim_run_hash)}${aim.available ? " " + pill("found", "ok") : ""}`],
+        ["Dagster run", `${short(l.dagster_run_id)}${run.status ? " " + pill(run.status, run.status === "SUCCESS" ? "ok" : "muted") : ""}`],
+        ["Artifact", `<span class="break-all">${esc(l.model_uri)}</span>`]
+      ];
+      document.getElementById("lineageList").innerHTML = rows.map(([k, v]) =>
+        `<div class="flex justify-between gap-3 border-b border-slate-50 pb-1"><dt class="font-sans text-slate-400">${k}</dt><dd class="text-right">${v}</dd></div>`).join("");
+    }
+
+    function renderGovernance(data) {
+      const events = (data && data.audit_log) || [];
+      if (!events.length) return;
+      const tone = (a) => (a === "promote" || a === "manual_approval" ? "ok" : a === "rollback" || String(a).startsWith("blocked") ? "bad" : "muted");
+      document.getElementById("auditRows").innerHTML = events.map((e) => `
+        <tr class="border-b border-slate-50 align-top"><td class="py-1 text-slate-500 whitespace-nowrap">${when(e.timestamp)}</td>
+        <td>${pill(e.action, tone(e.action))}</td><td class="font-mono">${esc(e.actor)}</td>
+        <td class="text-slate-500">${esc(String(e.reason || "").slice(0, 60))}</td></tr>`).join("");
+    }
+
+    // ========================================================================
+    // 9. REAL DATA: dataset KPIs + charts, live service status, text view
+    // ========================================================================
+    const PALETTE = ["#4ecdc4", "#2f3542", "#ced6e0", "#ff4757", "#0d9488", "#94a3b8"];
+    const num = (v) => (typeof v === "number" ? v.toLocaleString("en-IN") : "—");
+    const setText = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+
+    function donut(canvasId, legendId, share) {
+      new Chart(document.getElementById(canvasId).getContext("2d"), {
         type: "pie",
-        data: {
-          labels: ["Undergraduate Student", "Parent/family", "Faculty/staff", "Graduate Student"],
-          datasets: [{
-            data: [55, 10, 15, 20],
-            backgroundColor: ["#4ecdc4", "#ced6e0", "#2f3542", "#ff4757"],
-            borderWidth: 2,
-            borderColor: "#ffffff"
-          }]
-        },
+        data: {labels: share.labels, datasets: [{data: share.counts, backgroundColor: PALETTE, borderWidth: 2, borderColor: "#ffffff"}]},
+        options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}}}
+      });
+      document.getElementById(legendId).innerHTML = share.labels.map((l, i) =>
+        `<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full" style="background:${PALETTE[i % PALETTE.length]}"></span> ${esc(l)} (${share.percent[i]}%)</span>`).join("");
+    }
+
+    async function loadDatasetSummary() {
+      const d = await getJson("/api/dataset/summary");
+      if (!d) return null;
+      const k = d.kpis;
+      const fmtDate = (iso) => new Date(iso + "T00:00:00").toLocaleDateString([], {day: "numeric", month: "short", year: "numeric"});
+      setText("dataRange", `${fmtDate(d.date_range.start)} – ${fmtDate(d.date_range.end)} · ${num(d.rows)} bookings`);
+      if (d.provenance.synthetic) {
+        const pill = document.getElementById("provenancePill");
+        pill.classList.remove("hidden"); pill.title = d.provenance.note;
+      }
+      setText("kpiBookings", num(k.bookings));             setText("kpiBookingsSub", `${k.unique_faculty} faculty · ${k.unique_events} events`);
+      setText("kpiRegistrations", num(k.registrations));   setText("kpiRegistrationsSub", `avg ${k.avg_registrations} per event`);
+      setText("kpiAccepted", num(k.accepted));             setText("kpiAcceptedSub", `${k.acceptance_rate}% of bookings`);
+      setText("kpiRejected", num(k.rejected));             setText("kpiRejectedSub", k.top_reject_reason ? `top reason: ${k.top_reject_reason}` : "");
+      setText("kpiOvercap", num(k.overcapacity_events));   setText("kpiOvercapSub", "registrations > room capacity");
+      setText("activeDays", d.active_days);
+      setText("regCopy", `${num(k.bookings)} bookings / ${num(k.registrations)} registrations over`);
+      setText("peakDay", `${fmtDate(d.peak.day)} (${d.peak.venue}, ${d.peak.bookings} bookings)`);
+      setText("medianFill", `${(k.median_fill_ratio * 100).toFixed(0)}% capacity`);
+      setText("catCount", d.categories.labels.length);
+      setText("facultyCount", k.unique_faculty);
+
+      new Chart(document.getElementById("registrationsBarChart").getContext("2d"), {
+        type: "bar",
+        data: {labels: d.timeline.labels, datasets: [{data: d.timeline.registrations,
+               backgroundColor: d.timeline.labels.map((_, i) => (i % 2 ? "#4ecdc4" : "#2f3542")), borderRadius: 2, barPercentage: 0.65}]},
         options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false }
-          }
+          responsive: true, maintainAspectRatio: false,
+          plugins: {legend: {display: false}, tooltip: {callbacks: {label: (ctx) => ` Registrations: ${num(ctx.parsed.y)} (${d.timeline.bookings[ctx.dataIndex]} bookings)`}}},
+          scales: {x: {grid: {display: false}, ticks: {font: {size: 9}, color: "#64748b"}}, y: {display: false, grid: {display: false}}}
         }
       });
+      donut("categoryDonutChart", "catLegend", d.categories);
+      donut("designationDonutChart", "desigLegend", d.designations);
+      return d;
+    }
 
+    async function loadServiceStatus() {
+      const stats = await getJson("/monitoring/stats");
+      if (stats) setText("liveP95", stats.latency_ms.p95 > 0 ? `${stats.latency_ms.p95.toFixed(1)}ms` : "no traffic");
+      const reg = await getJson("/api/mlops/registry-status");
+      if (reg) {
+        const live = reg.backend === "lakefs-server";
+        document.getElementById("registryDot").className = `w-2.5 h-2.5 rounded-full ${live ? "bg-emerald-500 animate-pulse" : "bg-amber-400"}`;
+        const st = document.getElementById("registryStatus");
+        st.className = live ? "text-emerald-700" : "text-amber-700";
+        st.innerText = live ? `Live (${reg.repository})` : "Offline store";
+      }
+      return stats;
+    }
+
+    function renderBanner(champ, cmp, risk) {
+      const c = champ && champ.champion;
+      setText("bannerChampion", c ? `Champion: ${c.model_name} ${c.version} · ${c.commit_id.slice(0, 12)}` : "Champion: none promoted yet");
+      const parts = [];
+      const gate = cmp && cmp.gate;
+      if (gate) parts.push(`beats_champion ${gate.passed ? "PASSED" : "FAILED"} (${gate.challenger_version} vs ${gate.champion_version || "—"})`);
+      if (risk && risk.summary) parts.push(`risk checklist ${risk.passed ? "PASSED" : "BLOCKED"} (${risk.summary.PASS} pass / ${risk.summary.WARN} warn / ${risk.summary.FAIL} fail)`);
+      setText("bannerGates", parts.length ? parts.join(" · ") : "No champion/challenger evaluation has run yet.");
+    }
+
+    function renderTextView(d, stats, champ, cmp, trends, risk) {
+      if (!d) return;
+      const k = d.kpis, c = champ && champ.champion, line = "=".repeat(80), sub = "-".repeat(80);
+      const pts = (trends && trends.points) || [], last = pts[pts.length - 1];
+      const rows = [
+        "DASHBOARD AUDIT SUMMARY (generated live from the API)", line,
+        `Dataset:            ${d.provenance.file} — ${d.provenance.note}`,
+        `Time window:        ${d.date_range.start} to ${d.date_range.end} (${d.active_days} active days)`, "",
+        "BOOKING KPIs", sub,
+        `• Bookings:          ${num(k.bookings)} (${k.unique_faculty} faculty, ${k.unique_events} events)`,
+        `• Registrations:     ${num(k.registrations)} (avg ${k.avg_registrations} per event)`,
+        `• Accepted:          ${num(k.accepted)} (${k.acceptance_rate}%)    Rejected: ${num(k.rejected)} (top: ${k.top_reject_reason})`,
+        `• Over capacity:     ${num(k.overcapacity_events)} events    Rooms unavailable: ${num(k.rooms_unavailable)}`,
+        `• Total budget:      ₹${num(k.total_budget_inr)}`, "",
+        "CATEGORIES", sub, ...d.categories.labels.map((l, i) => `• ${l.padEnd(18)} ${d.categories.percent[i]}%`), "",
+        "MODEL LIFECYCLE", sub,
+        `• Champion:          ${c ? `${c.model_name} ${c.version} (lakeFS ${c.commit_id.slice(0, 12)})` : "none promoted yet"}`,
+        ...(c ? [`• Champion metrics:  ROC-AUC ${fmt(c.metrics.roc_auc)} | F1 ${fmt(c.metrics.f1)} | Accuracy ${fmt(c.metrics.accuracy)}`] : []),
+        `• Gate:              ${cmp && cmp.gate ? (cmp.gate.reasons || []).join("; ") : "not run"}`,
+        `• Risk checklist:    ${risk && risk.items ? risk.items.map((i) => `${i.check}=${i.status}`).join(", ") : "not run"}`,
+        `• Latest drift:      ${last ? `${fmt(last.drift_share, 3)} (threshold ${fmt(trends.thresholds.drift_share_threshold, 3)})` : "no monitoring runs"}`,
+        `• Served P95:        ${stats && stats.latency_ms.p95 > 0 ? stats.latency_ms.p95.toFixed(2) + " ms" : "no traffic yet"} over ${stats ? stats.total_requests : 0} requests`,
+        line
+      ];
+      document.getElementById("rawTextContent").textContent = rows.join(String.fromCharCode(10));
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      const [d, stats, champ, cmp, trends, risk] = await Promise.all([
+        loadDatasetSummary(), loadServiceStatus(), getJson("/api/mlops/champion"), getJson("/api/mlops/comparison"),
+        getJson("/api/mlops/trends"), getJson("/api/mlops/risk")
+      ]);
+      renderBanner(champ, cmp, risk);
+      renderTextView(d, stats, champ, cmp, trends, risk);
+      loadMlopsLifecycle();
     });
   </script>
 </body>

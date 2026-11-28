@@ -1,0 +1,73 @@
+{
+  "version": "v4",
+  "fairness": {
+    "column": "event_category",
+    "selection_rates": {
+      "academic": 0.926829268292683,
+      "cultural": 0.734375,
+      "fun_club": 0.9393939393939394,
+      "sports": 0.9285714285714286,
+      "technical": 0.9571428571428572
+    },
+    "disparate_impact": 0.7672574626865671,
+    "passes_four_fifths": false,
+    "threshold": 0.8,
+    "equal_opportunity_gap": 0.09090909090909094,
+    "min_group": "cultural",
+    "max_group": "technical"
+  },
+  "segments": [
+    {
+      "segment": "academic",
+      "n": 41,
+      "accuracy": 0.9024390243902439,
+      "f1": 0.9444444444444444,
+      "roc_auc": 0.9873949579831932,
+      "selection_rate": 0.926829268292683,
+      "tpr": 1.0
+    },
+    {
+      "segment": "cultural",
+      "n": 128,
+      "accuracy": 0.828125,
+      "f1": 0.8791208791208791,
+      "roc_auc": 0.8482954545454545,
+      "selection_rate": 0.734375,
+      "tpr": 0.9090909090909091
+    },
+    {
+      "segment": "fun_club",
+      "n": 33,
+      "accuracy": 0.9696969696969697,
+      "f1": 0.9836065573770492,
+      "roc_auc": 0.9333333333333333,
+      "selection_rate": 0.9393939393939394,
+      "tpr": 1.0
+    },
+    {
+      "segment": "sports",
+      "n": 28,
+      "accuracy": 0.8214285714285714,
+      "f1": 0.8979591836734694,
+      "roc_auc": 0.6695652173913044,
+      "selection_rate": 0.9285714285714286,
+      "tpr": 0.9565217391304348
+    },
+    {
+      "segment": "technical",
+      "n": 70,
+      "accuracy": 0.9571428571428572,
+      "f1": 0.9770992366412213,
+      "roc_auc": 0.9635416666666667,
+      "selection_rate": 0.9571428571428572,
+      "tpr": 1.0
+    }
+  ],
+  "drift": {
+    "drift_share": 0.2,
+    "drifted_columns": 5,
+    "status": "DRIFT_DETECTED",
+    "source": "reports/evidently_drift_report.json",
+    "threshold": 0.1818
+  }
+}

@@ -1,0 +1,101 @@
+# ==============================================================================
+# Inference service + monitoring (Prometheus, Grafana; Loki/Promtail with --profile logs)
+#   inference   http://localhost:8060   (models from ClearML `production`, cache fallback)
+#   prometheus  http://localhost:9090
+#   grafana     http://localhost:3005   (admin password in infra/monitoring/.env)
+# Start: scripts/monitoring/up.sh      Logs stack: scripts/monitoring/up.sh --logs
+# ==============================================================================
+name: rvce-monitoring
+
+services:
+  inference:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.inference
+    image: rvce-inference:1.0.0
+    container_name: rvce-inference
+    init: true          # tini as PID 1 reaps health-check processes
+    restart: unless-stopped
+    env_file: [../../.env.inference]
+    environment:
+      # ClearML server runs in the same Docker VM: reach it over its compose network
+      CLEARML_API_HOST: http://apiserver:8008
+      CLEARML_WEB_HOST: http://webserver:80
+      CLEARML_FILES_HOST: http://fileserver:8081
+      CLEARML_API_ACCESS_KEY: ${CLEARML_API_ACCESS_KEY:?run scripts/monitoring/up.sh}
+      CLEARML_API_SECRET_KEY: ${CLEARML_API_SECRET_KEY:?run scripts/monitoring/up.sh}
+      CLEARML_CONFIG_FILE: /app/clearml.conf
+      INFERENCE_SQLITE_WAL: "0"   # bind-mounted volume: plain rollback journal is safer than WAL
+      LOG_LEVEL: INFO
+      INFERENCE_FACULTY_DATA_DIR: /app/data/faculty
+      # NOTIFY_SMTP_HOST / NOTIFY_REDIRECT_TO: set to enable sending coordinator emails (off by default)
+    volumes:
+      - ./clearml-container.conf:/app/clearml.conf:ro
+      - ../../model_cache:/app/model_cache
+      - ../../reports/serving:/app/reports/serving
+      - ../../data/faculty:/app/data/faculty:ro
+    ports: ["127.0.0.1:8060:8000"]
+    networks: [monitoring, clearml]
+    labels:
+      logging: promtail
+
+  prometheus:
+    image: prom/prometheus:v3.15.1
+    container_name: rvce-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    networks: [monitoring]
+
+  grafana:
+    image: grafana/grafana:12.4.15
+    container_name: rvce-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run scripts/monitoring/up.sh}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/rvce-inference.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["127.0.0.1:3005:3000"]
+    depends_on: [prometheus]
+    networks: [monitoring]
+
+  loki:
+    profiles: [logs]
+    image: grafana/loki:3.6.22
+    container_name: rvce-loki
+    command: -config.file=/etc/loki/local-config.yaml
+    ports: ["127.0.0.1:3100:3100"]
+    networks: [monitoring]
+
+  promtail:
+    profiles: [logs]
+    image: grafana/promtail:3.6.10
+    container_name: rvce-promtail
+    command: -config.file=/etc/promtail/config.yml
+    volumes:
+      - ./loki/promtail.yml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on: [loki]
+    networks: [monitoring]
+
+volumes:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  monitoring:
+  clearml:
+    external: true
+    name: clearml_frontend

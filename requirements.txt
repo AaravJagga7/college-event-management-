@@ -12,9 +12,28 @@ pyyaml>=6.0
 # (REST API client / Kubeflow Model Registry entity model)
 
 # Pipeline Orchestration
-apache-airflow>=2.8.3
 dagster>=1.12.0
 dagster-webserver>=1.12.0
+
+# Model Lifecycle: tracking, tuning, monitoring, model cards
+aim>=3.20.0
+optuna>=4.0.0
+evidently>=0.7.0,<0.8.0
+jinja2>=3.1.0
+plotly>=5.20.0
+pyarrow>=15.0.0
+# lakeFS SDK (server: ./start_lakefs.sh; offline local store is used if unreachable)
+lakefs-sdk>=1.80.0
+
+# ClearML pipeline / tracking / registry (agent: requirements-clearml-agent.txt, separate venv)
+clearml>=2.2.0,<3.0.0
+packaging>=24,<26  # mlflow-skinny needs <26
+
+# Serving observability + model testing
+structlog>=24.0
+prometheus-client>=0.20
+fairlearn==0.12.0
+deepchecks==0.19.1  # needs the NumPy-2 alias shim in mlops_clearml/model_testing.py
 
 # Experiment Tracking & Remote Sync
 dagshub>=0.3.0

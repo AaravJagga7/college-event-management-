@@ -1,0 +1,9 @@
+# Allow-list for Dockerfile.inference (BuildKit per-Dockerfile ignore file)
+*
+!Dockerfile.inference
+!requirements-inference.txt
+!feature_engineering.py
+!inference_service/
+!faculty_allocation/
+inference_service/**/__pycache__
+faculty_allocation/**/__pycache__

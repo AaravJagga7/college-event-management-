@@ -14,6 +14,7 @@ official Kubeflow Model Registry (KFMR) specification:
 import os
 import json
 import logging
+import threading
 from datetime import datetime
 from enum import Enum
 from typing import Dict, Any, Optional, List
@@ -80,6 +81,10 @@ class ModelRegistry:
         self.kubeflow_store_path = os.getenv("KUBEFLOW_REGISTRY_FILE", kubeflow_store_path)
         self._models_cache: Dict[str, Any] = {}
         self._metadata_cache: Dict[str, Dict[str, Any]] = {}
+        # "lakefs": serve the lakeFS `champion` tag, falling back to the local artifact; "local": artifacts only
+        self.model_source = os.getenv("MODEL_SOURCE", "lakefs").lower()
+        self._lock = threading.RLock()
+        self._lakefs_registry = None
         self._initialize_registry()
 
     def _initialize_registry(self):
@@ -245,26 +250,88 @@ class ModelRegistry:
             "exported_at": datetime.utcnow().isoformat() + "Z"
         }
 
-    def load_model(self, task: str):
-        """Loads a model into memory with thread-safe caching."""
-        if task not in self._metadata_cache:
-            raise KeyError(f"Task '{task}' not recognized. Choose from: {list(self._metadata_cache.keys())}")
-        
-        if task in self._models_cache:
-            return self._models_cache[task]
+    def get_lakefs_registry(self):
+        """Lazily connects to the lakeFS champion/challenger registry (live server or offline store)."""
+        if self._lakefs_registry is None:
+            from lakefs_versioning import LakeFSManager
+            from mlops_lifecycle.lakefs_store import make_store
+            from mlops_lifecycle.registry import ModelRegistry as LakeFSModelRegistry
+            self._lakefs_registry = LakeFSModelRegistry(
+                make_store(LakeFSManager()), branch=os.getenv("LAKEFS_REGISTRY_BRANCH", "model-registry"))
+        return self._lakefs_registry
+
+    def _fetch_model(self, task: str):
+        """Returns (model, serving_info). Prefers the lakeFS `champion`; falls back to the local artifact."""
+        if self.model_source == "lakefs":
+            try:
+                reg = self.get_lakefs_registry()
+                champion = reg.get_champion(task)
+                if champion is not None:
+                    model = reg.load_model(task, champion.commit_id)
+                    return model, {"source": "lakefs:champion", "commit_id": champion.commit_id,
+                                   "version": champion.version, "uri": champion.uri,
+                                   "data_commit": champion.data_commit, "metrics": champion.metrics}
+            except Exception as e:
+                logger.warning(f"lakeFS champion lookup for '{task}' failed, using local artifact: {e}")
 
         artifact_path = self._metadata_cache[task]["artifact_path"]
         if not os.path.exists(artifact_path):
             raise FileNotFoundError(f"Model artifact not found at {artifact_path}")
+        return joblib.load(artifact_path), {"source": "local", "commit_id": "", "version": self._metadata_cache[task]["version"],
+                                            "uri": os.path.abspath(artifact_path)}
 
-        try:
-            model = joblib.load(artifact_path)
-            self._models_cache[task] = model
-            logger.info(f"Loaded {task} model successfully from {artifact_path} (Kubeflow Registry)")
+    def _apply_serving_info(self, task: str, info: Dict[str, Any]) -> None:
+        meta = self._metadata_cache[task]
+        meta.setdefault("base_version", meta["version"])
+        meta["version"] = info["version"] if info["source"] != "local" else meta["base_version"]
+        meta["serving"] = {k: v for k, v in info.items() if k != "metrics"}
+        if info.get("metrics"):
+            meta["champion_metrics"] = info["metrics"]
+
+    def load_model(self, task: str):
+        """Loads a model into memory with thread-safe caching."""
+        if task not in self._metadata_cache:
+            raise KeyError(f"Task '{task}' not recognized. Choose from: {list(self._metadata_cache.keys())}")
+
+        model = self._models_cache.get(task)
+        if model is not None:
             return model
-        except Exception as e:
-            logger.error(f"Error loading model for {task}: {e}")
-            raise
+
+        with self._lock:
+            if task in self._models_cache:
+                return self._models_cache[task]
+            try:
+                model, info = self._fetch_model(task)
+            except Exception as e:
+                logger.error(f"Error loading model for {task}: {e}")
+                raise
+            self._apply_serving_info(task, info)
+            self._models_cache[task] = model
+            logger.info(f"Loaded {task} model {info['version']} from {info['source']} ({info['uri']})")
+            return model
+
+    def reload_models(self, tasks: Optional[List[str]] = None) -> Dict[str, Any]:
+        """
+        Hot-swap: fetch every model first, then replace the cache in one step, so
+        in-flight requests keep using the old models and a failed fetch changes nothing.
+        """
+        tasks = tasks or ["attendance", "approval", "budget"]
+        fetched = {task: self._fetch_model(task) for task in tasks}  # raises before any swap
+        with self._lock:
+            previous = {t: self._metadata_cache[t].get("serving", {}) for t in tasks}
+            new_cache = dict(self._models_cache)
+            for task, (model, info) in fetched.items():
+                self._apply_serving_info(task, info)
+                new_cache[task] = model
+            self._models_cache = new_cache
+        report = {}
+        for task, (_, info) in fetched.items():
+            before = previous[task]
+            report[task] = {"source": info["source"], "version": info["version"], "commit_id": info["commit_id"],
+                            "previous_commit": before.get("commit_id", ""),
+                            "changed": before.get("commit_id", None) != info["commit_id"] or before.get("source") != info["source"]}
+        logger.info(f"Reloaded models: {report}")
+        return report
 
     def load_all_models(self) -> Dict[str, Any]:
         """Loads all production champion models into cache."""

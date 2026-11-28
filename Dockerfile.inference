@@ -1,0 +1,21 @@
+# RVCE inference service (FastAPI). Python 3.9 matches the training environment of the pickled models.
+FROM python:3.9.23-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
+    INFERENCE_MODEL_CACHE_DIR=/app/model_cache INFERENCE_PREDICTION_DB=/app/reports/serving/predictions.sqlite \
+    INFERENCE_DRIFT_STATUS_FILE=/app/reports/serving/drift_status.json
+WORKDIR /app
+
+COPY requirements-inference.txt .
+RUN pip install -r requirements-inference.txt && useradd --create-home --uid 10001 app
+
+COPY feature_engineering.py ./
+COPY inference_service/ ./inference_service/
+COPY faculty_allocation/ ./faculty_allocation/
+RUN mkdir -p /app/model_cache /app/reports/serving && chown -R app:app /app
+USER app
+
+EXPOSE 8000
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
+  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)"
+CMD ["uvicorn", "inference_service.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

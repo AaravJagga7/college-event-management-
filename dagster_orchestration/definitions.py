@@ -13,7 +13,7 @@ from dagster import (
     ScheduleDefinition
 )
 
-from dagster_orchestration.resources import LakeFSResource
+from dagster_orchestration.resources import LakeFSResource, ModelRegistryResource
 from dagster_orchestration.assets import (
     raw_event_data,
     features_ready,
@@ -21,8 +21,20 @@ from dagster_orchestration.assets import (
     approval_model,
     budget_model,
     model_quality_gate,
+    evidently_drift_report,
+    lakefs_model_registry,
     kubeflow_model_registry,
     lakefs_pipeline_commit
+)
+from dagster_orchestration.lifecycle_assets import lifecycle_assets
+from dagster_orchestration.asset_checks import all_asset_checks
+from dagster_orchestration.sensors import make_raw_data_update_sensor, make_retraining_trigger_sensor
+from dagster_orchestration.jobs import (
+    approval_retraining_job,
+    manual_approval_job,
+    optuna_sweep_job,
+    production_monitoring_job,
+    rollback_job,
 )
 
 # Define asset list
@@ -33,6 +45,8 @@ all_mlops_assets = [
     approval_model,
     budget_model,
     model_quality_gate,
+    evidently_drift_report,
+    lakefs_model_registry,
     kubeflow_model_registry,
     lakefs_pipeline_commit
 ]
@@ -41,8 +55,14 @@ all_mlops_assets = [
 rvce_mlops_job = define_asset_job(
     name="rvce_event_intelligence_dagster_pipeline",
     selection=AssetSelection.all(),
-    description="End-to-end Dagster orchestration with lakeFS data lake versioning and Kubeflow registry promotion."
+    description="End-to-end Dagster orchestration with lakeFS data lake & model registry, Aim experiments, and Evidently monitoring."
 )
+
+# File sensor detecting changes in raw data
+raw_data_sensor = make_raw_data_update_sensor(rvce_mlops_job)
+
+# Drift / degradation / new-data retraining trigger -> retraining job (ends in beats_champion gate)
+retraining_sensor = make_retraining_trigger_sensor(approval_retraining_job)
 
 # Daily Schedule Definition (matches festival daily operational cycle)
 daily_mlops_schedule = ScheduleDefinition(
@@ -51,12 +71,26 @@ daily_mlops_schedule = ScheduleDefinition(
     execution_timezone="UTC"
 )
 
+# Production monitoring every 6 hours
+monitoring_schedule = ScheduleDefinition(
+    name="production_monitoring_schedule",
+    job=production_monitoring_job,
+    cron_schedule="0 */6 * * *",
+    execution_timezone="UTC"
+)
+
+lakefs_resource = LakeFSResource()
+
 # Export Dagster Definitions object (standard entrypoint for dagster-webserver and dagster CLI)
 defs = Definitions(
-    assets=all_mlops_assets,
-    jobs=[rvce_mlops_job],
-    schedules=[daily_mlops_schedule],
+    assets=all_mlops_assets + lifecycle_assets,
+    asset_checks=all_asset_checks,
+    jobs=[rvce_mlops_job, approval_retraining_job, production_monitoring_job,
+          optuna_sweep_job, manual_approval_job, rollback_job],
+    schedules=[daily_mlops_schedule, monitoring_schedule],
+    sensors=[raw_data_sensor, retraining_sensor],
     resources={
-        "lakefs": LakeFSResource()
+        "lakefs": lakefs_resource,
+        "model_registry": ModelRegistryResource(lakefs=lakefs_resource),
     }
 )

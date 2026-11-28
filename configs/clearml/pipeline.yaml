@@ -1,0 +1,121 @@
+# ==============================================================================
+# ClearML training pipeline configuration (Step 1)
+# ==============================================================================
+clearml:
+  project: "RVCE Event Intelligence"
+  pipeline_name: "event-models-training"
+  pipeline_version: "1.0.0"
+  steps_queue: default        # clearml-agent queue for pipeline steps
+  controller_queue: services  # queue for the pipeline controller + scheduler
+
+lakefs:
+  repository: college-event-data
+  ref: main                   # branch, tag or commit id; resolved to an immutable commit
+  raw_path: raw/rvce_8th_mile_data.csv
+  processed_path: processed/features_ready.csv   # cross-checked against recomputed features
+
+split:
+  test_size: 0.20
+  random_state: 42
+
+# Promotion. The very first model of each name is promoted automatically (bootstrap).
+# After that, every retrained model is a `challenger`: it never replaces production on its own.
+# It must pass the champion-vs-challenger comparison AND get the `approved` tag from a human.
+promotion:
+  mode: challenger            # challenger (compare + human approval) | auto (legacy: promote if better)
+  serving_reload_url: http://127.0.0.1:8060/reload   # FastAPI hot-swap after promotion / rollback
+
+# Champion vs challenger gates (mlops_clearml/compare.py)
+comparison:
+  holdout_tag_prefix: holdout              # lakeFS tag holdout-<challenger data commit12>
+  bootstrap: {n_resamples: 2000, alpha: 0.05, seed: 42}
+  slices: [event_category, event_type, faculty_designation, venue_size]
+  min_slice_n: 20                          # slices smaller than this are reported, not gated
+  slice_tolerance_rel: 0.10                # regression: slice MAE may worsen by <= 10%
+  slice_tolerance_abs: 0.03                # classification: slice accuracy may drop by <= 0.03
+  fairness_tolerance: 0.05                 # fairness gap may worsen by <= 0.05
+  latency_max_ratio: 1.25                  # challenger p95 <= 1.25x champion p95 ...
+  latency_max_p95_ms: 50.0                 # ... and <= 50 ms per single-row prediction
+
+# Daily retraining trigger (mlops_clearml/retrain_trigger.py)
+retraining:
+  schedule: {hour: 3, minute: 0}           # daily, UTC
+  cooldown_days: 7                         # at most one retrain per 7 days
+  min_drift_samples: 200                   # drift result ignored below this many logged requests
+  min_labelled_samples: 100                # rolling MAE ignored below this many labelled requests
+  drift_share_threshold: 0.1818            # from the drift/degradation experiment
+  mae_degradation_ratio: 1.20              # rolling MAE > 1.2x champion's held-out MAE
+  new_rows_threshold: 500                  # new raw rows on lakeFS main since champion's commit
+  monitored_models: [attendance, budget]
+  prediction_db: reports/serving/predictions.sqlite
+  reference_tag: reference-v1
+  branch_prefix: retrain
+
+models:
+  attendance:
+    model_name: attendance-regressor
+    target: TARGET_registers
+    kind: regression
+    exclude: [TARGET_registers, TARGET_accept, fill_ratio, TARGET_budget]
+    estimator: GradientBoostingRegressor
+    params: {n_estimators: 120, max_depth: 5, learning_rate: 0.08, random_state: 42}
+    primary_metric: mae
+    higher_is_better: false
+    min_improvement: 0.5          # registrations (auto mode)
+    min_relative_improvement: 0.02   # challenger gate: MAE at least 2% lower
+  budget:
+    model_name: budget-regressor
+    target: TARGET_budget
+    kind: regression
+    exclude: [TARGET_budget, TARGET_accept, fill_ratio]
+    estimator: GradientBoostingRegressor
+    params: {n_estimators: 150, max_depth: 4, learning_rate: 0.05, random_state: 42}
+    primary_metric: mae
+    higher_is_better: false
+    min_improvement: 100.0        # INR (auto mode)
+    min_relative_improvement: 0.02   # challenger gate: MAE at least 2% lower
+  room:
+    # "room" = room-booking approval classifier (TARGET_accept: is the room booking accepted?)
+    model_name: room-booking-classifier
+    target: TARGET_accept
+    kind: classification
+    exclude: [TARGET_registers, TARGET_accept, TARGET_budget]
+    estimator: RandomForestClassifier
+    # improved model: Optuna-tuned params from the earlier sweep (reports/optuna_best_params.json)
+    params: {n_estimators: 150, max_depth: 10, min_samples_leaf: 8, max_features: sqrt, random_state: 42}
+    primary_metric: roc_auc
+    higher_is_better: true
+    min_improvement: 0.005        # ROC-AUC (auto mode and challenger gate)
+
+# Faculty allocation (department coordinator ranking). Roster = real; profiles + event history = synthetic.
+faculty:
+  model_name: faculty-allocation-ranker
+  estimator: HistGradientBoostingClassifier
+  params: {max_iter: 300, learning_rate: 0.06, max_leaf_nodes: 31, l2_regularization: 1.0, random_state: 42}
+  lakefs:
+    roster_path: raw/faculty/faculty_roster.csv
+    profiles_path: raw/faculty/faculty_profiles_synthetic.csv
+    events_path: raw/faculty/department_events_synthetic.csv
+    college_events_path: raw/faculty/college_events_synthetic.csv
+  test_fraction: 0.20                  # newest 20% of events (chronological split)
+  primary_metric: mrr
+  min_relative_improvement: 0.02       # challenger MRR at least 2% higher
+  min_dept_events: 20                  # department slices smaller than this are reported, not gated
+  dept_tolerance: 0.05                 # department top-1 may drop by <= 0.05
+  gini_tolerance: 0.05                 # workload concentration (Gini of top picks) may rise by <= 0.05
+  latency_max_ratio: 1.25
+  latency_max_p95_ms: 100.0            # scoring all candidates of one event
+  new_events_threshold: 200            # retraining trigger: new department events on lakeFS main
+
+# Event -> department router (assigns college events / conferences to the organising department's teachers)
+event_router:
+  model_name: event-department-router
+  estimator: TfidfVectorizer(word+char) + LogisticRegression
+  params: {C: 8.0, max_iter: 2000}
+  test_fraction: 0.20
+  primary_metric: macro_f1
+  min_relative_improvement: 0.02
+  min_dept_events: 20
+  dept_tolerance: 0.05
+  latency_max_p95_ms: 50.0
+  min_confidence: 0.60        # API auto-routes only above this; otherwise it asks for the department

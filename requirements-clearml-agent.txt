@@ -1,0 +1,3 @@
+# Installed into .venv-clearml-agent (scripts/clearml/start_agents.sh), NOT the project venv:
+# clearml-agent 4.0.17 -> virtualenv>=21.14.13 -> packaging>=26.3, which conflicts with mlflow-skinny.
+clearml-agent==4.0.17

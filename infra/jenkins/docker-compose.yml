@@ -1,0 +1,18 @@
+# Real Jenkins controller (UI http://127.0.0.1:8094). Builds run on the macOS host agent
+# (scripts/jenkins/agent.sh), which connects over WebSocket, so only the HTTP port is exposed.
+name: rvce-jenkins
+services:
+  jenkins:
+    build: .
+    image: rvce-jenkins:2.568.3
+    container_name: rvce-jenkins
+    restart: unless-stopped
+    env_file: [.env]
+    environment:
+      JAVA_OPTS: "-Djenkins.install.runSetupWizard=false -Xmx768m"
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - ../..:/repo:ro          # Jenkinsfile for the seed job (read-only)
+    ports: ["127.0.0.1:8094:8080"]
+volumes:
+  jenkins-home:

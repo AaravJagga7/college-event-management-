@@ -1,0 +1,23 @@
+{
+  "crossings": {
+    "covariate": 0.18181818181818182,
+    "concept": 0.13636363636363635,
+    "noise_missing": 0.7727272727272727,
+    "unseen_category": null
+  },
+  "threshold": 0.18181818181818182,
+  "threshold_scenario": "covariate",
+  "feature": "earlier_clash_count",
+  "baseline": {
+    "accuracy": 0.85,
+    "f1": 0.9036402569593148
+  },
+  "aim_run_hashes": {
+    "covariate": "6a5a5855903a4c418a534c3a",
+    "concept": "0b6b354d24cb494e9c72b5a5",
+    "noise_missing": "ea20dfc9da554a3c9169e98f",
+    "unseen_category": "c64f1c77c84543628ee5e35a"
+  },
+  "seed": 42,
+  "drift_method": "evidently"
+}

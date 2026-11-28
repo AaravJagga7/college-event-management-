@@ -1,0 +1,137 @@
+{
+  "reference_tag": "reference-v1",
+  "reference_commit": "99315500a235295927e3bdb40a3fbd0a9f8ca943bff2a0dcf3c09e3a666ac834",
+  "champions": {
+    "attendance": {
+      "model_id": "94138021e819460689f93e7bd933cd63",
+      "lakefs_commit": "99315500a235295927e3bdb40a3fbd0a9f8ca943bff2a0dcf3c09e3a666ac834"
+    },
+    "budget": {
+      "model_id": "099b28d787114b52988bcf08095fa4cb",
+      "lakefs_commit": "99315500a235295927e3bdb40a3fbd0a9f8ca943bff2a0dcf3c09e3a666ac834"
+    }
+  },
+  "mae_alert_limit_pct": 20.0,
+  "alerts": [
+    {
+      "scenario": "larger_events",
+      "model": "attendance",
+      "severity": 0.25,
+      "mae_change_pct": 84.14586792357505
+    },
+    {
+      "scenario": "larger_events",
+      "model": "budget",
+      "severity": 0.25,
+      "mae_change_pct": 748.4130954333866
+    },
+    {
+      "scenario": "larger_events",
+      "model": "attendance",
+      "severity": 0.5,
+      "mae_change_pct": 185.56677244766266
+    },
+    {
+      "scenario": "larger_events",
+      "model": "budget",
+      "severity": 0.5,
+      "mae_change_pct": 1399.1932160481756
+    },
+    {
+      "scenario": "larger_events",
+      "model": "attendance",
+      "severity": 0.75,
+      "mae_change_pct": 269.93015063468226
+    },
+    {
+      "scenario": "larger_events",
+      "model": "budget",
+      "severity": 0.75,
+      "mae_change_pct": 1756.343856637916
+    },
+    {
+      "scenario": "larger_events",
+      "model": "attendance",
+      "severity": 1.0,
+      "mae_change_pct": 312.11668625658166
+    },
+    {
+      "scenario": "larger_events",
+      "model": "budget",
+      "severity": 1.0,
+      "mae_change_pct": 1699.0815025417326
+    },
+    {
+      "scenario": "higher_budgets",
+      "model": "budget",
+      "severity": 0.25,
+      "mae_change_pct": 485.56654904062765
+    },
+    {
+      "scenario": "higher_budgets",
+      "model": "budget",
+      "severity": 0.5,
+      "mae_change_pct": 1064.7955127269727
+    },
+    {
+      "scenario": "higher_budgets",
+      "model": "budget",
+      "severity": 0.75,
+      "mae_change_pct": 1636.8837931247913
+    },
+    {
+      "scenario": "higher_budgets",
+      "model": "budget",
+      "severity": 1.0,
+      "mae_change_pct": 2196.1701991738114
+    },
+    {
+      "scenario": "new_building",
+      "model": "attendance",
+      "severity": 0.25,
+      "mae_change_pct": 65.59126440445617
+    },
+    {
+      "scenario": "new_building",
+      "model": "budget",
+      "severity": 0.25,
+      "mae_change_pct": 472.5245691137006
+    },
+    {
+      "scenario": "new_building",
+      "model": "attendance",
+      "severity": 0.5,
+      "mae_change_pct": 135.90023976180441
+    },
+    {
+      "scenario": "new_building",
+      "model": "budget",
+      "severity": 0.5,
+      "mae_change_pct": 983.0727116498372
+    },
+    {
+      "scenario": "new_building",
+      "model": "attendance",
+      "severity": 0.75,
+      "mae_change_pct": 174.63153544833486
+    },
+    {
+      "scenario": "new_building",
+      "model": "budget",
+      "severity": 0.75,
+      "mae_change_pct": 1154.5266221350175
+    },
+    {
+      "scenario": "new_building",
+      "model": "attendance",
+      "severity": 1.0,
+      "mae_change_pct": 240.26398606283078
+    },
+    {
+      "scenario": "new_building",
+      "model": "budget",
+      "severity": 1.0,
+      "mae_change_pct": 1648.5496480665347
+    }
+  ]
+}

@@ -9,11 +9,14 @@ risk assessment, and decision explanations.
 
 import datetime
 import logging
+import time
 import pandas as pd
 import numpy as np
 from typing import Dict, Any, Tuple, List
 
 from app.registry import registry
+from app.request_context import current_request_id, current_endpoint
+from mlops_lifecycle.prediction_logger import prediction_logger
 from app.schemas import (
     EventProposalRequest,
     AttendanceFeatureInput,
@@ -36,6 +39,27 @@ class EventInferenceService:
 
     def __init__(self):
         self.registry = registry
+        self.prediction_logger = prediction_logger
+
+    @staticmethod
+    def _model_frame(model: Any, features_dict: Dict[str, Any], feature_cols: List[str]) -> pd.DataFrame:
+        """Single-row frame in the model's own training column order (a lakeFS champion may differ from the static list)."""
+        cols = list(getattr(model, "feature_names_in_", feature_cols))
+        return pd.DataFrame([{col: features_dict[col] for col in cols}])
+
+    def _log(self, task: str, meta: Dict[str, Any], df_in: pd.DataFrame, prediction: float,
+             probability: Any, started: float) -> None:
+        """Log request + prediction for the monitoring job; never fails the request."""
+        try:
+            serving = meta.get("serving", {})
+            self.prediction_logger.log_prediction(
+                request_id=current_request_id(), task=task, endpoint=current_endpoint(),
+                features=df_in.iloc[0].to_dict(), prediction=prediction, probability=probability,
+                model_version=meta["version"], model_commit=serving.get("commit_id", ""),
+                model_source=serving.get("source", "local"), latency_ms=(time.perf_counter() - started) * 1000,
+            )
+        except Exception as e:
+            logger.warning(f"Prediction logging failed: {e}")
 
     def parse_datetime(self, date_str: str) -> datetime.date:
         """Parses dates across ISO (YYYY-MM-DD) and US (MM/DD/YYYY) formats."""
@@ -113,13 +137,15 @@ class EventInferenceService:
 
     def predict_attendance(self, features_dict: Dict[str, Any]) -> AttendancePredictionResponse:
         """Predicts expected attendee registrations using Champion Regressor."""
-        meta = self.registry.get_metadata("attendance")
+        started = time.perf_counter()
         model = self.registry.load_model("attendance")
+        meta = self.registry.get_metadata("attendance")
         feature_cols = meta["features"]
 
-        df_in = pd.DataFrame([{col: features_dict[col] for col in feature_cols}])
+        df_in = self._model_frame(model, features_dict, feature_cols)
         pred = float(model.predict(df_in)[0])
         pred = max(5.0, round(pred, 1))
+        self._log("attendance", meta, df_in, pred, None, started)
 
         if pred < 50:
             bracket = "Low Turnout (<50)"
@@ -138,16 +164,18 @@ class EventInferenceService:
 
     def predict_approval(self, features_dict: Dict[str, Any]) -> ApprovalPredictionResponse:
         """Evaluates booking approval decision and clash/capacity risk factors."""
-        meta = self.registry.get_metadata("approval")
+        started = time.perf_counter()
         model = self.registry.load_model("approval")
+        meta = self.registry.get_metadata("approval")
         feature_cols = meta["features"]
 
-        df_in = pd.DataFrame([{col: features_dict[col] for col in feature_cols}])
+        df_in = self._model_frame(model, features_dict, feature_cols)
         pred_cls = int(model.predict(df_in)[0])
 
         proba = model.predict_proba(df_in)[0] if hasattr(model, "predict_proba") else [0.0, 1.0]
         prob_accept = float(proba[1])
         prob_reject = float(proba[0])
+        self._log("approval", meta, df_in, pred_cls, prob_accept, started)
 
         fill_ratio = features_dict.get("fill_ratio", 0.0)
         earlier_clash = features_dict.get("earlier_clash_count", 0)
@@ -194,13 +222,15 @@ class EventInferenceService:
 
     def predict_budget(self, features_dict: Dict[str, Any]) -> BudgetPredictionResponse:
         """Forecasts required event operational budget in INR (₹)."""
-        meta = self.registry.get_metadata("budget")
+        started = time.perf_counter()
         model = self.registry.load_model("budget")
+        meta = self.registry.get_metadata("budget")
         feature_cols = meta["features"]
 
-        df_in = pd.DataFrame([{col: features_dict[col] for col in feature_cols}])
+        df_in = self._model_frame(model, features_dict, feature_cols)
         pred = float(model.predict(df_in)[0])
         pred = max(5000.0, round(pred, 2))
+        self._log("budget", meta, df_in, pred, None, started)
 
         # 95% Confidence Interval based on model test RMSE (~ ₹4,488)
         rmse = meta["metrics"].get("test_rmse", 4488.22)

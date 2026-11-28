@@ -1,0 +1,472 @@
+{
+  "reference_tag": "reference-v1",
+  "reference_commit": "99315500a235295927e3bdb40a3fbd0a9f8ca943bff2a0dcf3c09e3a666ac834",
+  "thresholds": {
+    "demographic_parity_ratio_min": 0.8,
+    "equalized_odds_difference_max": 0.2,
+    "group_mae_ratio_max": 1.5,
+    "group_mean_error_pct_max": 15.0
+  },
+  "models": {
+    "attendance": {
+      "model_id": "94138021e819460689f93e7bd933cd63",
+      "model_name": "attendance-regressor",
+      "fairness": {
+        "event_category": {
+          "by_group": [
+            {
+              "event_category": "academic",
+              "mae": 45.194,
+              "mean_error": -13.995,
+              "mean_error_pct": -9.762,
+              "n": 52.0
+            },
+            {
+              "event_category": "cultural",
+              "mae": 151.579,
+              "mean_error": 33.169,
+              "mean_error_pct": 5.86,
+              "n": 129.0
+            },
+            {
+              "event_category": "fun_club",
+              "mae": 27.578,
+              "mean_error": -5.352,
+              "mean_error_pct": -4.85,
+              "n": 30.0
+            },
+            {
+              "event_category": "sports",
+              "mae": 54.508,
+              "mean_error": 12.317,
+              "mean_error_pct": 6.125,
+              "n": 23.0
+            },
+            {
+              "event_category": "technical",
+              "mae": 35.438,
+              "mean_error": 2.278,
+              "mean_error_pct": 1.447,
+              "n": 66.0
+            }
+          ],
+          "overall_mae": 87.74550522813209,
+          "worst_group_mae_ratio": 1.7274799730655268,
+          "worst_group_mean_error_pct": 9.762062478739105,
+          "most_overestimated": "sports",
+          "most_underestimated": "academic",
+          "passed": false
+        },
+        "faculty_designation": {
+          "by_group": [
+            {
+              "faculty_designation": "Assistant Professor",
+              "mae": 81.541,
+              "mean_error": 21.57,
+              "mean_error_pct": 6.165,
+              "n": 106.0
+            },
+            {
+              "faculty_designation": "Associate Professor",
+              "mae": 93.485,
+              "mean_error": 13.447,
+              "mean_error_pct": 4.273,
+              "n": 87.0
+            },
+            {
+              "faculty_designation": "Professor",
+              "mae": 89.226,
+              "mean_error": 3.438,
+              "mean_error_pct": 1.072,
+              "n": 107.0
+            }
+          ],
+          "overall_mae": 87.74550522813209,
+          "worst_group_mae_ratio": 1.0654105363026969,
+          "worst_group_mean_error_pct": 6.164718978336694,
+          "most_overestimated": "Assistant Professor",
+          "most_underestimated": "Professor",
+          "passed": true
+        }
+      },
+      "deepchecks": {
+        "data_integrity": {
+          "report": "/Users/aarav/event management/reports/model_testing/deepchecks/attendance_data_integrity.html",
+          "failed_conditions": [
+            {
+              "check": "Feature-Feature Correlation",
+              "condition": "Not more than 0 pairs are correlated above 0.9",
+              "details": "Correlation is greater than 0.9 for pairs [('month', 'week_of_year')]",
+              "severity": "FAIL"
+            }
+          ],
+          "not_ran": [
+            "Conflicting Labels - Train Dataset",
+            "Identifier Label Correlation - Train Dataset"
+          ],
+          "passed_checks": 8
+        },
+        "train_test_validation": {
+          "report": "/Users/aarav/event management/reports/model_testing/deepchecks/attendance_train_test_validation.html",
+          "failed_conditions": [
+            {
+              "check": "Feature Label Correlation Change",
+              "condition": "Train features' Predictive Power Score is less than 0.7",
+              "details": "Found 3 out of 21 features in train dataset with PPS above threshold: {'room_capacity': '0.7', 'room_no': '0.7', 'room_usage_count': '0.7'}",
+              "severity": "FAIL"
+            }
+          ],
+          "not_ran": [
+            "New Label Train Test",
+            "Date Train Test Leakage Duplicates",
+            "Date Train Test Leakage Overlap",
+            "Index Train Test Leakage"
+          ],
+          "passed_checks": 7
+        },
+        "model_evaluation": {
+          "report": "/Users/aarav/event management/reports/model_testing/deepchecks/attendance_model_evaluation.html",
+          "failed_conditions": [
+            {
+              "check": "Train Test Performance",
+              "condition": "Train-Test scores relative degradation is less than 0.1",
+              "details": "3 scores failed. Found max degradation of 129.13% for metric Neg RMSE",
+              "severity": "FAIL"
+            },
+            {
+              "check": "Boosting Overfit",
+              "condition": "Test score over iterations is less than 5% from the best score",
+              "details": "Found score decline of -8.75%",
+              "severity": "FAIL"
+            },
+            {
+              "check": "Unused Features - Train Dataset",
+              "condition": "Number of high variance unused features is less or equal to 5",
+              "details": "Found 10 high variance unused features",
+              "severity": "WARN"
+            },
+            {
+              "check": "Unused Features - Test Dataset",
+              "condition": "Number of high variance unused features is less or equal to 5",
+              "details": "Found 11 high variance unused features",
+              "severity": "WARN"
+            }
+          ],
+          "not_ran": [
+            "Roc Report - Train Dataset",
+            "Roc Report - Test Dataset",
+            "Confusion Matrix Report - Train Dataset",
+            "Confusion Matrix Report - Test Dataset",
+            "Weak Segments Performance - Train Dataset",
+            "Weak Segments Performance - Test Dataset",
+            "Calibration Score - Train Dataset",
+            "Calibration Score - Test Dataset",
+            "Regression Error Distribution - Train Dataset",
+            "Regression Error Distribution - Test Dataset"
+          ],
+          "passed_checks": 4
+        }
+      },
+      "fairness_passed": false
+    },
+    "budget": {
+      "model_id": "099b28d787114b52988bcf08095fa4cb",
+      "model_name": "budget-regressor",
+      "fairness": {
+        "event_category": {
+          "by_group": [
+            {
+              "event_category": "academic",
+              "mae": 3270.591,
+              "mean_error": 1060.433,
+              "mean_error_pct": 1.33,
+              "n": 52.0
+            },
+            {
+              "event_category": "cultural",
+              "mae": 3752.685,
+              "mean_error": -482.734,
+              "mean_error_pct": -0.173,
+              "n": 129.0
+            },
+            {
+              "event_category": "fun_club",
+              "mae": 3168.4,
+              "mean_error": 247.191,
+              "mean_error_pct": 0.389,
+              "n": 30.0
+            },
+            {
+              "event_category": "sports",
+              "mae": 4168.137,
+              "mean_error": -921.317,
+              "mean_error_pct": -0.803,
+              "n": 23.0
+            },
+            {
+              "event_category": "technical",
+              "mae": 3954.573,
+              "mean_error": -664.532,
+              "mean_error_pct": -0.673,
+              "n": 66.0
+            }
+          ],
+          "overall_mae": 3686.960105527638,
+          "worst_group_mae_ratio": 1.1305077888804815,
+          "worst_group_mean_error_pct": 1.3297608254281703,
+          "most_overestimated": "academic",
+          "most_underestimated": "sports",
+          "passed": true
+        },
+        "faculty_designation": {
+          "by_group": [
+            {
+              "faculty_designation": "Assistant Professor",
+              "mae": 3409.222,
+              "mean_error": 588.681,
+              "mean_error_pct": 0.328,
+              "n": 106.0
+            },
+            {
+              "faculty_designation": "Associate Professor",
+              "mae": 3830.795,
+              "mean_error": -163.708,
+              "mean_error_pct": -0.1,
+              "n": 87.0
+            },
+            {
+              "faculty_designation": "Professor",
+              "mae": 3845.153,
+              "mean_error": -1055.339,
+              "mean_error_pct": -0.636,
+              "n": 107.0
+            }
+          ],
+          "overall_mae": 3686.960105527638,
+          "worst_group_mae_ratio": 1.0429059983410969,
+          "worst_group_mean_error_pct": 0.6362373283783445,
+          "most_overestimated": "Assistant Professor",
+          "most_underestimated": "Professor",
+          "passed": true
+        }
+      },
+      "deepchecks": {
+        "data_integrity": {
+          "report": "/Users/aarav/event management/reports/model_testing/deepchecks/budget_data_integrity.html",
+          "failed_conditions": [
+            {
+              "check": "Feature Label Correlation",
+              "condition": "Features' Predictive Power Score is less than 0.8",
+              "details": "Found 4 out of 22 features with PPS above threshold: {'TARGET_registers': '0.86', 'room_no': '0.8', 'room_usage_count': '0.8', 'room_capacity': '0.8'}",
+              "severity": "FAIL"
+            },
+            {
+              "check": "Feature-Feature Correlation",
+              "condition": "Not more than 0 pairs are correlated above 0.9",
+              "details": "Correlation is greater than 0.9 for pairs [('month', 'week_of_year'), ('TARGET_registers', 'room_capacity')]",
+              "severity": "FAIL"
+            }
+          ],
+          "not_ran": [
+            "Conflicting Labels - Train Dataset",
+            "Identifier Label Correlation - Train Dataset"
+          ],
+          "passed_checks": 7
+        },
+        "train_test_validation": {
+          "report": "/Users/aarav/event management/reports/model_testing/deepchecks/budget_train_test_validation.html",
+          "failed_conditions": [
+            {
+              "check": "Feature Label Correlation Change",
+              "condition": "Train features' Predictive Power Score is less than 0.7",
+              "details": "Found 4 out of 22 features in train dataset with PPS above threshold: {'TARGET_registers': '0.86', 'room_no': '0.8', 'room_usage_count': '0.8', 'room_capacity': '0.8'}",
+              "severity": "FAIL"
+            }
+          ],
+          "not_ran": [
+            "New Label Train Test",
+            "Date Train Test Leakage Duplicates",
+            "Date Train Test Leakage Overlap",
+            "Index Train Test Leakage"
+          ],
+          "passed_checks": 7
+        },
+        "model_evaluation": {
+          "report": "/Users/aarav/event management/reports/model_testing/deepchecks/budget_model_evaluation.html",
+          "failed_conditions": [
+            {
+              "check": "Train Test Performance",
+              "condition": "Train-Test scores relative degradation is less than 0.1",
+              "details": "2 scores failed. Found max degradation of 62.79% for metric Neg RMSE",
+              "severity": "FAIL"
+            },
+            {
+              "check": "Unused Features - Train Dataset",
+              "condition": "Number of high variance unused features is less or equal to 5",
+              "details": "Found 16 high variance unused features",
+              "severity": "WARN"
+            },
+            {
+              "check": "Unused Features - Test Dataset",
+              "condition": "Number of high variance unused features is less or equal to 5",
+              "details": "Found 16 high variance unused features",
+              "severity": "WARN"
+            }
+          ],
+          "not_ran": [
+            "Roc Report - Train Dataset",
+            "Roc Report - Test Dataset",
+            "Confusion Matrix Report - Train Dataset",
+            "Confusion Matrix Report - Test Dataset",
+            "Weak Segments Performance - Train Dataset",
+            "Weak Segments Performance - Test Dataset",
+            "Calibration Score - Train Dataset",
+            "Calibration Score - Test Dataset",
+            "Regression Error Distribution - Train Dataset",
+            "Regression Error Distribution - Test Dataset"
+          ],
+          "passed_checks": 5
+        }
+      },
+      "fairness_passed": true
+    },
+    "room": {
+      "model_id": "8e1b4d5f2b074426bba677819614827f",
+      "model_name": "room-booking-classifier",
+      "fairness": {
+        "event_category": {
+          "by_group": [
+            {
+              "event_category": "academic",
+              "accuracy": 0.9024,
+              "selection_rate": 0.9268,
+              "tpr": 1.0,
+              "fpr": 0.5714,
+              "n": 41.0
+            },
+            {
+              "event_category": "cultural",
+              "accuracy": 0.8281,
+              "selection_rate": 0.7344,
+              "tpr": 0.9091,
+              "fpr": 0.35,
+              "n": 128.0
+            },
+            {
+              "event_category": "fun_club",
+              "accuracy": 0.9697,
+              "selection_rate": 0.9394,
+              "tpr": 1.0,
+              "fpr": 0.3333,
+              "n": 33.0
+            },
+            {
+              "event_category": "sports",
+              "accuracy": 0.8214,
+              "selection_rate": 0.9286,
+              "tpr": 0.9565,
+              "fpr": 0.8,
+              "n": 28.0
+            },
+            {
+              "event_category": "technical",
+              "accuracy": 0.9571,
+              "selection_rate": 0.9571,
+              "tpr": 1.0,
+              "fpr": 0.5,
+              "n": 70.0
+            }
+          ],
+          "demographic_parity_ratio": 0.7672574626865671,
+          "equalized_odds_difference": 0.46666666666666673,
+          "passed": false
+        },
+        "faculty_designation": {
+          "by_group": [
+            {
+              "faculty_designation": "Assistant Professor",
+              "accuracy": 0.9043,
+              "selection_rate": 0.8696,
+              "tpr": 0.9684,
+              "fpr": 0.4,
+              "n": 115.0
+            },
+            {
+              "faculty_designation": "Associate Professor",
+              "accuracy": 0.8537,
+              "selection_rate": 0.878,
+              "tpr": 0.9688,
+              "fpr": 0.5556,
+              "n": 82.0
+            },
+            {
+              "faculty_designation": "Professor",
+              "accuracy": 0.8835,
+              "selection_rate": 0.8155,
+              "tpr": 0.95,
+              "fpr": 0.3478,
+              "n": 103.0
+            }
+          ],
+          "demographic_parity_ratio": 0.9288025889967637,
+          "equalized_odds_difference": 0.20772946859903385,
+          "passed": false
+        }
+      },
+      "mitigation": {
+        "sensitive_feature": "event_category",
+        "baseline": {
+          "accuracy": 0.8833333333333333,
+          "demographic_parity_ratio": 0.7672574626865671,
+          "equalized_odds_difference": 0.46666666666666673
+        },
+        "threshold_optimizer": {
+          "accuracy": 0.8633333333333333,
+          "demographic_parity_ratio": 0.8996975806451614,
+          "equalized_odds_difference": 0.6571428571428573
+        },
+        "baseline_roc_auc": 0.8903902873996845
+      },
+      "deepchecks": {
+        "data_integrity": {
+          "report": "/Users/aarav/event management/reports/model_testing/deepchecks/room_data_integrity.html",
+          "failed_conditions": [
+            {
+              "check": "Feature-Feature Correlation",
+              "condition": "Not more than 0 pairs are correlated above 0.9",
+              "details": "Correlation is greater than 0.9 for pairs [('month', 'week_of_year')]",
+              "severity": "FAIL"
+            }
+          ],
+          "not_ran": [
+            "Identifier Label Correlation - Train Dataset"
+          ],
+          "passed_checks": 9
+        },
+        "train_test_validation": {
+          "report": "/Users/aarav/event management/reports/model_testing/deepchecks/room_train_test_validation.html",
+          "failed_conditions": [],
+          "not_ran": [
+            "Date Train Test Leakage Duplicates",
+            "Date Train Test Leakage Overlap",
+            "Index Train Test Leakage"
+          ],
+          "passed_checks": 9
+        },
+        "model_evaluation": {
+          "report": "/Users/aarav/event management/reports/model_testing/deepchecks/room_model_evaluation.html",
+          "failed_conditions": [],
+          "not_ran": [
+            "Weak Segments Performance - Train Dataset",
+            "Weak Segments Performance - Test Dataset",
+            "Regression Error Distribution - Train Dataset",
+            "Regression Error Distribution - Test Dataset",
+            "Boosting Overfit"
+          ],
+          "passed_checks": 9
+        }
+      },
+      "fairness_passed": false
+    }
+  }
+}

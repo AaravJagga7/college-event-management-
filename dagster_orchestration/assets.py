@@ -28,9 +28,11 @@ import joblib
 from dagster import (
     asset,
     AssetExecutionContext,
+    Config,
     MaterializeResult,
     MetadataValue
 )
+from pydantic import Field as PydanticField
 from sklearn.model_selection import train_test_split
 from sklearn.tree import DecisionTreeRegressor, DecisionTreeClassifier
 from sklearn.ensemble import (
@@ -42,9 +44,14 @@ from sklearn.metrics import (
     accuracy_score, precision_score, recall_score, f1_score, roc_auc_score,
     confusion_matrix
 )
+import aim
+from aim import Run
+from evidently import Report
+from evidently.presets import DataDriftPreset
 
 from dagster_orchestration.resources import LakeFSResource
 from app.registry import registry, ModelStage
+from mlops_lifecycle.tracking import AimRunLogger, get_git_sha, staged_classifier_metrics
 
 REPORTS_DIR = "reports"
 MODELS_DIR = os.path.join(REPORTS_DIR, "models")
@@ -148,6 +155,25 @@ def attendance_model(context: AssetExecutionContext, lakefs: LakeFSResource) -> 
     mae = float(mean_absolute_error(y_te, preds))
     rmse = float(np.sqrt(mean_squared_error(y_te, preds)))
 
+    # Track in Aim Experiments
+    aim_hash = ""
+    try:
+        aim_run = Run(repo=os.getenv("AIM_REPO", ".aim"), experiment="rvce_8th_mile")
+        aim_run.name = "task_a_attendance_gbr"
+        aim_run["hparams"] = {
+            "n_estimators": 120,
+            "max_depth": 5,
+            "learning_rate": 0.08,
+            "algorithm": "GradientBoostingRegressor"
+        }
+        aim_run.track(r2, name="r2_score", epoch=1)
+        aim_run.track(mae, name="mae", epoch=1)
+        aim_run.track(rmse, name="rmse", epoch=1)
+        aim_hash = aim_run.hash
+        aim_run.close()
+    except Exception as e:
+        context.log.warning(f"Aim tracking notice: {e}")
+
     # Persist artifact
     artifact_path = os.path.join(MODELS_DIR, "champion_attendance_model.joblib")
     joblib.dump(model, artifact_path)
@@ -163,6 +189,8 @@ def attendance_model(context: AssetExecutionContext, lakefs: LakeFSResource) -> 
             "r2_score": MetadataValue.float(round(r2, 4)),
             "mae": MetadataValue.float(round(mae, 2)),
             "rmse": MetadataValue.float(round(rmse, 2)),
+            "aim_experiment": MetadataValue.text("rvce_8th_mile"),
+            "aim_run_hash": MetadataValue.text(aim_hash),
             "artifact_path": MetadataValue.text(artifact_path),
             "lakefs_object": MetadataValue.text(lakefs.get_lakefs_uri("models/champion_attendance_model.joblib"))
         }
@@ -172,49 +200,131 @@ def attendance_model(context: AssetExecutionContext, lakefs: LakeFSResource) -> 
 # ==============================================================================
 # 4. TASK B: BOOKING APPROVAL CLASSIFIER ASSET
 # ==============================================================================
+APPROVAL_DEFAULT_PARAMS = {
+    "n_estimators": 150,
+    "max_depth": 6,
+    "min_samples_leaf": 3,
+    "class_weight": "balanced",
+    "random_state": 42,
+}
+APPROVAL_ARTIFACT = os.path.join(MODELS_DIR, "cls_random_forest.joblib")
+APPROVAL_TRAINING_SUMMARY = os.path.join(MODELS_DIR, "approval_training_summary.json")
+APPROVAL_HOLDOUT = os.path.join(REPORTS_DIR, "holdout", "approval_holdout.parquet")
+OPTUNA_BEST_PARAMS = os.path.join(REPORTS_DIR, "optuna_best_params.json")
+RETRAINING_HISTORY = os.path.join(REPORTS_DIR, "retraining_history.jsonl")
+
+
+class ApprovalTrainingConfig(Config):
+    """Run config for approval_model (the retraining sensor fills the trigger fields)."""
+    trigger_reason: str = PydanticField(default="manual", description="Why this training run started")
+    trigger_details: str = PydanticField(default="{}", description="JSON evidence from the retraining sensor")
+    use_tuned_params: bool = PydanticField(default=True, description="Use Optuna best params if present")
+
+
+def _approval_feature_columns(df: pd.DataFrame):
+    return [c for c in df.columns if c not in ["TARGET_registers", "TARGET_accept", "TARGET_budget"]]
+
+
+def _lakefs_data_commit(lakefs: LakeFSResource, context) -> str:
+    try:
+        return str(lakefs.get_latest_commit().get("id", ""))
+    except Exception as e:
+        context.log.warning(f"lakeFS data commit lookup failed: {e}")
+        return ""
+
+
 @asset(
     deps=[features_ready],
     group_name="model_training",
-    description="Task B: Venue Booking Approval Classifier (TARGET_accept) with risk calibration."
+    description="Task B: Venue Booking Approval Classifier (TARGET_accept) with Aim tracking and full lineage metadata."
 )
-def approval_model(context: AssetExecutionContext, lakefs: LakeFSResource) -> MaterializeResult:
-    """Trains and benchmarks room booking approval classification model."""
-    df = pd.read_csv("features_ready.csv")
-    cols = [c for c in df.columns if c not in ["TARGET_registers", "TARGET_accept", "TARGET_budget"]]
+def approval_model(context: AssetExecutionContext, config: ApprovalTrainingConfig, lakefs: LakeFSResource) -> MaterializeResult:
+    """Trains the approval classifier; logs params + per-step metrics to Aim and returns lineage metadata."""
+    t_start = time.perf_counter()
+    git_sha = get_git_sha()
+    data_commit = _lakefs_data_commit(lakefs, context)
 
-    X = df[cols]
-    y = df["TARGET_accept"]
+    df = pd.read_csv("features_ready.csv")
+    cols = _approval_feature_columns(df)
+    X, y = df[cols], df["TARGET_accept"]
     X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.20, random_state=42, stratify=y)
 
-    model = RandomForestClassifier(n_estimators=150, max_depth=6, min_samples_leaf=3, class_weight="balanced", random_state=42)
+    params = dict(APPROVAL_DEFAULT_PARAMS)
+    params_source = "default"
+    if config.use_tuned_params and os.path.isfile(OPTUNA_BEST_PARAMS):
+        with open(OPTUNA_BEST_PARAMS) as f:
+            params.update(json.load(f).get("best_params", {}))
+        params_source = OPTUNA_BEST_PARAMS
+
+    model = RandomForestClassifier(**params)
     model.fit(X_tr, y_tr)
 
     preds = model.predict(X_te)
     probas = model.predict_proba(X_te)[:, 1]
+    metrics = {
+        "accuracy": float(accuracy_score(y_te, preds)),
+        "precision": float(precision_score(y_te, preds, zero_division=0)),
+        "recall": float(recall_score(y_te, preds, zero_division=0)),
+        "f1": float(f1_score(y_te, preds, zero_division=0)),
+        "roc_auc": float(roc_auc_score(y_te, probas)),
+    }
+    curve = staged_classifier_metrics(model, X_te, y_te)
 
-    acc = float(accuracy_score(y_te, preds))
-    prec = float(precision_score(y_te, preds, zero_division=0))
-    rec = float(recall_score(y_te, preds, zero_division=0))
-    f1 = float(f1_score(y_te, preds, zero_division=0))
-    auc = float(roc_auc_score(y_te, probas))
+    # Aim: params, per-step (per-tree) learning curve, final metrics
+    with AimRunLogger(name="task_b_approval_rf", logger=context.log) as aim_run:
+        aim_run.log_params({**params, "algorithm": "RandomForestClassifier", "params_source": params_source})
+        aim_run.set("lineage", {"git_sha": git_sha, "lakefs_data_commit": data_commit,
+                                "dagster_run_id": context.run_id, "trigger_reason": config.trigger_reason})
+        aim_run.track_series({k: curve[k] for k in ("accuracy", "f1", "roc_auc")}, curve["steps"],
+                             context={"subset": "holdout", "curve": "n_trees"})
+        aim_run.track_metrics(metrics, context={"subset": "holdout", "curve": "final"})
+        aim_hash = aim_run.hash
 
-    artifact_path = os.path.join(MODELS_DIR, "cls_random_forest.joblib")
-    joblib.dump(model, artifact_path)
+    joblib.dump(model, APPROVAL_ARTIFACT)
+    os.makedirs(os.path.dirname(APPROVAL_HOLDOUT), exist_ok=True)
+    X_te.assign(TARGET_accept=y_te.values).to_parquet(APPROVAL_HOLDOUT)
+    duration = time.perf_counter() - t_start
 
-    context.log.info(f"Task B (Approval) Model: AUC={auc:.4f}, F1={f1:.4f}, Accuracy={acc:.4f}")
-    assert auc >= 0.78, f"Approval ROC-AUC {auc:.3f} failed production gate (>=0.78)"
-    assert f1 >= 0.85, f"Approval F1 {f1:.3f} failed production gate (>=0.85)"
+    summary = {
+        "metrics": metrics, "params": params, "params_source": params_source, "features": cols,
+        "n_train": int(len(X_tr)), "n_test": int(len(X_te)), "positive_rate": float(y_tr.mean()),
+        "git_sha": git_sha, "lakefs_data_commit": data_commit, "aim_run_hash": aim_hash,
+        "dagster_run_id": context.run_id, "duration_seconds": round(duration, 3),
+        "trigger_reason": config.trigger_reason, "trigger_details": json.loads(config.trigger_details or "{}"),
+        "trained_at": datetime.utcnow().isoformat() + "Z",
+    }
+    with open(APPROVAL_TRAINING_SUMMARY, "w") as f:
+        json.dump(summary, f, indent=2, default=str)
+    if config.trigger_reason != "manual":
+        with open(RETRAINING_HISTORY, "a") as f:
+            f.write(json.dumps({k: summary[k] for k in ("trained_at", "dagster_run_id", "trigger_reason", "trigger_details",
+                                                        "metrics", "git_sha", "lakefs_data_commit")}, default=str) + "\n")
+
+    context.log.info(f"Task B (Approval): AUC={metrics['roc_auc']:.4f}, F1={metrics['f1']:.4f}, "
+                     f"Acc={metrics['accuracy']:.4f} in {duration:.1f}s (trigger: {config.trigger_reason})")
+    assert metrics["roc_auc"] >= 0.78, f"Approval ROC-AUC {metrics['roc_auc']:.3f} failed production gate (>=0.78)"
+    assert metrics["f1"] >= 0.85, f"Approval F1 {metrics['f1']:.3f} failed production gate (>=0.85)"
 
     return MaterializeResult(
         metadata={
             "task": MetadataValue.text("booking_approval"),
             "model_type": MetadataValue.text("RandomForestClassifier"),
-            "roc_auc": MetadataValue.float(round(auc, 4)),
-            "f1_score": MetadataValue.float(round(f1, 4)),
-            "accuracy": MetadataValue.float(round(acc, 4)),
-            "precision": MetadataValue.float(round(prec, 4)),
-            "recall": MetadataValue.float(round(rec, 4)),
-            "artifact_path": MetadataValue.text(artifact_path),
+            "accuracy": MetadataValue.float(round(metrics["accuracy"], 4)),
+            "f1_score": MetadataValue.float(round(metrics["f1"], 4)),
+            "roc_auc": MetadataValue.float(round(metrics["roc_auc"], 4)),
+            "precision": MetadataValue.float(round(metrics["precision"], 4)),
+            "recall": MetadataValue.float(round(metrics["recall"], 4)),
+            "git_sha": MetadataValue.text(git_sha),
+            "lakefs_data_commit": MetadataValue.text(data_commit),
+            "aim_run_hash": MetadataValue.text(aim_hash),
+            "aim_experiment": MetadataValue.text("rvce_8th_mile"),
+            "dagster_run_id": MetadataValue.text(context.run_id),
+            "duration_seconds": MetadataValue.float(round(duration, 3)),
+            "trigger_reason": MetadataValue.text(config.trigger_reason),
+            "params": MetadataValue.json(params),
+            "params_source": MetadataValue.text(params_source),
+            "holdout_path": MetadataValue.path(APPROVAL_HOLDOUT),
+            "artifact_path": MetadataValue.text(APPROVAL_ARTIFACT),
             "lakefs_object": MetadataValue.text(lakefs.get_lakefs_uri("models/cls_random_forest.joblib"))
         }
     )
@@ -246,6 +356,26 @@ def budget_model(context: AssetExecutionContext, lakefs: LakeFSResource) -> Mate
     rmse = float(np.sqrt(mean_squared_error(y_te, preds)))
     mape = float(mean_absolute_percentage_error(y_te, preds) * 100)
 
+    # Track in Aim Experiments
+    aim_hash = ""
+    try:
+        aim_run = Run(repo=os.getenv("AIM_REPO", ".aim"), experiment="rvce_8th_mile")
+        aim_run.name = "task_c_budget_gbr"
+        aim_run["hparams"] = {
+            "n_estimators": 150,
+            "max_depth": 4,
+            "learning_rate": 0.05,
+            "algorithm": "GradientBoostingRegressor"
+        }
+        aim_run.track(r2, name="r2_score", epoch=1)
+        aim_run.track(mae, name="mae_inr", epoch=1)
+        aim_run.track(mape, name="mape_percent", epoch=1)
+        aim_run.track(rmse, name="rmse", epoch=1)
+        aim_hash = aim_run.hash
+        aim_run.close()
+    except Exception as e:
+        context.log.warning(f"Aim tracking notice: {e}")
+
     artifact_path = os.path.join(MODELS_DIR, "champion_budget_model.joblib")
     joblib.dump(model, artifact_path)
 
@@ -262,6 +392,8 @@ def budget_model(context: AssetExecutionContext, lakefs: LakeFSResource) -> Mate
             "mape_percent": MetadataValue.float(round(mape, 2)),
             "rmse": MetadataValue.float(round(rmse, 2)),
             "currency": MetadataValue.text("INR (₹)"),
+            "aim_experiment": MetadataValue.text("rvce_8th_mile"),
+            "aim_run_hash": MetadataValue.text(aim_hash),
             "artifact_path": MetadataValue.text(artifact_path),
             "lakefs_object": MetadataValue.text(lakefs.get_lakefs_uri("models/champion_budget_model.joblib"))
         }
@@ -342,7 +474,99 @@ def model_quality_gate(context: AssetExecutionContext) -> MaterializeResult:
 
 
 # ==============================================================================
-# 7. KUBEFLOW MODEL REGISTRY PROMOTION ASSET
+# 7. EVIDENTLY DATA DRIFT & DISTRIBUTION MONITORING ASSET
+# ==============================================================================
+@asset(
+    deps=[features_ready],
+    group_name="model_monitoring",
+    description="Evidently AI data drift evaluation tracking distribution shifts between reference baseline and current traffic."
+)
+def evidently_drift_report(context: AssetExecutionContext) -> MaterializeResult:
+    """Computes distribution shift and statistical drift metrics across all 25 features."""
+    feat_path = "features_ready.csv"
+    df = pd.read_csv(feat_path)
+
+    ref_split = int(len(df) * 0.5)
+    ref_df = df.iloc[:ref_split]
+    cur_df = df.iloc[ref_split:]
+
+    report = Report(metrics=[DataDriftPreset()])
+    snapshot = report.run(reference_data=ref_df, current_data=cur_df)
+
+    html_path = os.path.join(REPORTS_DIR, "evidently_drift_report.html")
+    json_path = os.path.join(REPORTS_DIR, "evidently_drift_report.json")
+    snapshot.save_html(html_path)
+    snapshot.save_json(json_path)
+
+    from mlops_lifecycle.governance import extract_drift_summary
+    from mlops_lifecycle.lifecycle_config import load_lifecycle_config
+    drift = extract_drift_summary(snapshot.dict())
+    threshold = load_lifecycle_config()["monitoring"]["retraining"]["drift_share_threshold"]
+    drift_status = "DRIFT_DETECTED" if (drift["drift_share"] or 0) > threshold else "STABLE"
+    context.log.info(f"Evidently drift reports saved to {html_path} and {json_path}: "
+                     f"drift_share={drift['drift_share']} ({drift_status}, threshold {threshold})")
+
+    return MaterializeResult(
+        metadata={
+            "monitoring_engine": MetadataValue.text("Evidently"),
+            "reference_samples": MetadataValue.int(len(ref_df)),
+            "current_samples": MetadataValue.int(len(cur_df)),
+            "html_report_path": MetadataValue.text(html_path),
+            "json_report_path": MetadataValue.text(json_path),
+            "features_evaluated": MetadataValue.int(df.shape[1]),
+            "drift_share": MetadataValue.float(round(drift["drift_share"] or 0.0, 4)),
+            "drifted_columns": MetadataValue.int(drift["drifted_columns"] or 0),
+            "drift_threshold": MetadataValue.float(threshold),
+            "drift_status": MetadataValue.text(drift_status)
+        }
+    )
+
+
+# ==============================================================================
+# 8. LAKEFS MODEL REGISTRY PROMOTION ASSET
+# ==============================================================================
+@asset(
+    deps=[model_quality_gate],
+    group_name="model_registry",
+    description="Promotes all 3 production models into lakeFS Model Registry with cryptographic checksums and lakefs:// URIs."
+)
+def lakefs_model_registry(context: AssetExecutionContext, lakefs: LakeFSResource) -> MaterializeResult:
+    """Registers champion models directly in the lakeFS Model Registry."""
+    reg_att = lakefs.register_model(
+        model_name="attendance_champion",
+        local_path=os.path.join(MODELS_DIR, "champion_attendance_model.joblib"),
+        stage="Production",
+        metadata={"task": "turnout_prediction", "target": "TARGET_registers", "type": "GradientBoostingRegressor"}
+    )
+    reg_app = lakefs.register_model(
+        model_name="approval_champion",
+        local_path=os.path.join(MODELS_DIR, "cls_random_forest.joblib"),
+        stage="Production",
+        metadata={"task": "booking_approval", "target": "TARGET_accept", "type": "RandomForestClassifier"}
+    )
+    reg_bgt = lakefs.register_model(
+        model_name="budget_champion",
+        local_path=os.path.join(MODELS_DIR, "champion_budget_model.joblib"),
+        stage="Production",
+        metadata={"task": "expenditure_budget", "target": "TARGET_budget", "type": "GradientBoostingRegressor"}
+    )
+
+    context.log.info(f"Registered 3 production models in lakeFS Model Registry on branch '{lakefs.branch}'.")
+
+    return MaterializeResult(
+        metadata={
+            "registry_backend": MetadataValue.text("lakeFS"),
+            "stage": MetadataValue.text("Production"),
+            "attendance_model_uri": MetadataValue.text(reg_att["lakefs_uri"]),
+            "approval_model_uri": MetadataValue.text(reg_app["lakefs_uri"]),
+            "budget_model_uri": MetadataValue.text(reg_bgt["lakefs_uri"]),
+            "models_registered_count": MetadataValue.int(3)
+        }
+    )
+
+
+# ==============================================================================
+# 9. KUBEFLOW MODEL REGISTRY PROMOTION ASSET
 # ==============================================================================
 @asset(
     deps=[model_quality_gate],
@@ -400,10 +624,10 @@ def kubeflow_model_registry(context: AssetExecutionContext, lakefs: LakeFSResour
 
 
 # ==============================================================================
-# 8. LAKEFS ATOMIC PIPELINE COMMIT ASSET
+# 10. LAKEFS ATOMIC PIPELINE COMMIT ASSET
 # ==============================================================================
 @asset(
-    deps=[kubeflow_model_registry],
+    deps=[lakefs_model_registry, kubeflow_model_registry, evidently_drift_report],
     group_name="data_versioning",
     description="Creates an atomic lakeFS commit linking code, datasets, feature store, and model weights."
 )

@@ -16,17 +16,23 @@ import argparse
 from datetime import datetime
 from typing import Dict, Any, Optional
 
-try:
-    import lakefs_client
-    from lakefs_client.client import LakeFSClient
-    from lakefs_client.configuration import Configuration
+try:  # lakefs-sdk (current official SDK); same LakeFSClient facade as the legacy lakefs-client
+    from lakefs_sdk.client import LakeFSClient
+    from lakefs_sdk import Configuration
+    from lakefs_sdk import models as lakefs_models
     LAKEFS_CLIENT_AVAILABLE = True
 except ImportError:
-    LAKEFS_CLIENT_AVAILABLE = False
+    try:
+        from lakefs_client.client import LakeFSClient
+        from lakefs_client.configuration import Configuration
+        from lakefs_client import models as lakefs_models
+        LAKEFS_CLIENT_AVAILABLE = True
+    except ImportError:
+        LAKEFS_CLIENT_AVAILABLE = False
 
 
 # Default Configuration for local lakeFS instance
-DEFAULT_ENDPOINT = os.getenv("LAKEFS_ENDPOINT", "http://127.0.0.1:8000/api/v1")
+DEFAULT_ENDPOINT = os.getenv("LAKEFS_ENDPOINT", "http://127.0.0.1:8020/api/v1")  # ./start_lakefs.sh
 DEFAULT_ACCESS_KEY = os.getenv("LAKEFS_ACCESS_KEY_ID", "AKIAIOSFOLQUICKSTART")
 DEFAULT_SECRET_KEY = os.getenv("LAKEFS_SECRET_ACCESS_KEY", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")
 DEFAULT_REPOSITORY = os.getenv("LAKEFS_REPOSITORY", "college-event-data")
@@ -35,6 +41,7 @@ DEFAULT_STORAGE_NAMESPACE = os.getenv("LAKEFS_STORAGE_NAMESPACE", "local://colle
 
 LEDGER_DIR = ".lakefs"
 LEDGER_FILE = os.path.join(LEDGER_DIR, "ledger.json")
+REPORTS_DIR = "reports"
 
 
 def compute_sha256(filepath: str) -> str:
@@ -115,29 +122,54 @@ class LakeFSManager:
                 password=self.secret_key
             )
             self.client = LakeFSClient(config)
-            # Verify connectivity
+            # Verify connectivity + make sure the repository exists
             self.client.repositories_api.list_repositories()
+            self.ensure_repository()
             self.is_connected = True
         except Exception:
             self.is_connected = False
+
+    def ensure_repository(self):
+        """Creates the repository (default branch = self.branch) on a fresh lakeFS server."""
+        try:
+            self.client.repositories_api.get_repository(repository=self.repository)
+        except Exception as exc:
+            if getattr(exc, "status", None) != 404:
+                raise
+            self.client.repositories_api.create_repository(
+                repository_creation=lakefs_models.RepositoryCreation(
+                    name=self.repository,
+                    storage_namespace=DEFAULT_STORAGE_NAMESPACE,
+                    default_branch=self.branch,
+                )
+            )
+
+    def _log_commits(self, ref: str, amount: int):
+        """Commit log for a branch/ref (lakefs-sdk: refs_api.log_commits; legacy SDK: commits_api.log_branch_commits)."""
+        if hasattr(self.client.refs_api, "log_commits"):
+            return self.client.refs_api.log_commits(repository=self.repository, ref=ref, amount=amount)
+        return self.client.commits_api.log_branch_commits(repository=self.repository, branch=ref, amount=amount)
+
+    def _upload(self, local_path: str, lakefs_path: str) -> None:
+        with open(local_path, "rb") as f_obj:
+            self.client.objects_api.upload_object(
+                repository=self.repository, branch=self.branch, path=lakefs_path, content=f_obj.read()
+            )
 
     def get_latest_commit(self, branch: Optional[str] = None) -> Dict[str, Any]:
         """Returns the latest commit for given branch from live server or local ledger."""
         target_branch = branch or self.branch
         if self.is_connected and self.client:
             try:
-                commits = self.client.commits_api.log_branch_commits(
-                    repository=self.repository,
-                    branch=target_branch,
-                    amount=1
-                )
+                commits = self._log_commits(target_branch, 1)
                 if commits.results:
                     latest = commits.results[0]
                     return {
                         "id": latest.id,
                         "message": latest.message,
-                        "timestamp": datetime.fromtimestamp(latest.creation_date).isoformat() + "Z" if hasattr(latest, "creation_date") else str(latest.creation_date),
-                        "metadata": latest.metadata if hasattr(latest, "metadata") else {},
+                        "timestamp": datetime.utcfromtimestamp(latest.creation_date).isoformat() + "Z",
+                        "metadata": dict(latest.metadata or {}),
+                        "source": "lakefs-server",
                         "objects": {
                             "raw/rvce_8th_mile_data.csv": {
                                 "lakefs_uri": f"lakefs://{self.repository}/{target_branch}/raw/rvce_8th_mile_data.csv"
@@ -176,27 +208,24 @@ class LakeFSManager:
         if self.is_connected and self.client:
             try:
                 if os.path.isfile(raw_path):
-                    with open(raw_path, "rb") as f_obj:
-                        self.client.objects_api.upload_object(
-                            repository=self.repository,
-                            branch=self.branch,
-                            path="raw/rvce_8th_mile_data.csv",
-                            content=f_obj
-                        )
+                    self._upload(raw_path, "raw/rvce_8th_mile_data.csv")
                 if os.path.isfile(processed_path):
-                    with open(processed_path, "rb") as f_obj:
-                        self.client.objects_api.upload_object(
-                            repository=self.repository,
-                            branch=self.branch,
-                            path="processed/features_ready.csv",
-                            content=f_obj
-                        )
-                commit_res = self.client.commits_api.commit(
-                    repository=self.repository,
-                    branch=self.branch,
-                    commit_creation={"message": message, "metadata": {"raw_sha256": raw_hash, "features_sha256": processed_hash}}
-                )
-                commit_id = commit_res.id
+                    self._upload(processed_path, "processed/features_ready.csv")
+                try:
+                    commit_res = self.client.commits_api.commit(
+                        repository=self.repository,
+                        branch=self.branch,
+                        commit_creation=lakefs_models.CommitCreation(
+                            message=message,
+                            metadata={"raw_sha256": raw_hash, "features_sha256": processed_hash},
+                        ),
+                    )
+                    commit_id = commit_res.id
+                except Exception as e:
+                    # identical data re-uploaded -> lakeFS refuses an empty commit; reuse the head commit
+                    if "no changes" not in str(e).lower():
+                        raise
+                    commit_id = self.client.branches_api.get_branch(repository=self.repository, branch=self.branch).commit_id
             except Exception as e:
                 print(f"⚠️ Live lakeFS sync notice: {e}")
 
@@ -248,15 +277,58 @@ class LakeFSManager:
 
         return new_commit
 
+    def register_model(
+        self,
+        model_name: str,
+        local_path: str,
+        stage: str = "Production",
+        metadata: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
+        """
+        Registers a machine learning model artifact into lakeFS Model Registry.
+        Generates a versioned lakefs:// URI, commit entry, and audit metadata.
+        """
+        model_hash = compute_sha256(local_path)
+        rel_obj_path = f"models/{os.path.basename(local_path)}"
+        lakefs_uri = f"lakefs://{self.repository}/{self.branch}/{rel_obj_path}"
+        meta = metadata or {}
+
+        # If live lakeFS server is connected, upload model object
+        if self.is_connected and self.client and os.path.isfile(local_path):
+            try:
+                self._upload(local_path, rel_obj_path)
+            except Exception as e:
+                print(f"⚠️ lakeFS model upload notice: {e}")
+
+        # Update local ledger model registry section
+        with open(LEDGER_FILE, "r") as f:
+            ledger = json.load(f)
+
+        if "model_registry" not in ledger:
+            ledger["model_registry"] = {}
+
+        reg_entry = {
+            "model_name": model_name,
+            "stage": stage,
+            "version": f"v1.{len(ledger.get('commits', []))}.0",
+            "sha256": model_hash,
+            "lakefs_uri": lakefs_uri,
+            "local_path": local_path,
+            "registered_at": datetime.utcnow().isoformat() + "Z",
+            "metadata": meta
+        }
+        ledger["model_registry"][model_name] = reg_entry
+
+        with open(LEDGER_FILE, "w") as f:
+            json.dump(ledger, f, indent=2)
+
+        return reg_entry
+
     def list_commits(self, limit: int = 5):
         """Displays recent commits for current branch."""
         if self.is_connected and self.client:
             try:
-                commits = self.client.commits_api.log_branch_commits(
-                    repository=self.repository,
-                    branch=self.branch,
-                    amount=limit
-                )
+                commits = self._log_commits(self.branch, limit)
                 print("\n" + "=" * 70)
                 print(f"🌊 live lakeFS Commit Log for: '{self.repository}' (Branch: '{self.branch}')")
                 print("=" * 70)

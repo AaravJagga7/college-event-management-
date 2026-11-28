@@ -112,3 +112,39 @@ modeling:
     max_depth: 6
     class_weight: balanced
     n_jobs: -1
+
+# Model governance: champion/challenger gate, fairness segment, approval policy
+governance:
+  owner: rvce-mlops-team
+  require_manual_approval: false   # true -> promote_model waits for manual_approval_job
+  fairness_column: event_category  # derived from cat_* one-hots
+  fairness:
+    min_disparate_impact: 0.80       # four-fifths rule; a FAIL blocks promote_model
+    max_equal_opportunity_gap: 0.20  # TPR gap across segments; WARN only
+  comparison:
+    primary_metric: roc_auc
+    min_improvement: 0.01
+    max_latency_regression_pct: 10.0
+    max_size_regression_pct: 10.0
+
+# Production monitoring & retraining triggers.
+# drift_share_threshold is written by scripts/drift_degradation_experiment.py
+monitoring:
+  task: approval
+  min_labelled_rows: 30
+  lookback_days: 7
+  evidently_workspace: evidently_workspace
+  retraining:
+    drift_share_threshold: 0.1818
+    accuracy_drop_threshold: 0.05
+    new_rows_threshold: 500
+    cooldown_hours: 24
+    drift_threshold_provenance:
+      source: scripts/drift_degradation_experiment.py
+      scenario: covariate
+      performance_drop: 0.05
+      covariate_feature: earlier_clash_count
+      seed: 42
+      drift_method: evidently
+      git_sha: 21399ca7ead9-dirty
+      computed_at: '2026-11-19T17:58:12+00:00'

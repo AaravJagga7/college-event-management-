@@ -15,12 +15,12 @@ An enterprise-grade, end-to-end reproducible MLOps platform engineered for autom
 ## 📌 Production Links & Live Endpoints
 
 - **Production API URL**: [https://rvce-event-intelligence.vercel.app](https://rvce-event-intelligence.vercel.app)
-- **Dagster UI & Asset Catalog**: [http://127.0.0.1:3000](http://127.0.0.1:3000) *(Software-Defined Assets & lakeFS Lineage Graph)*
+- **Dagster UI & Asset Catalog**: [http://127.0.0.1:3001](http://127.0.0.1:3001) *(Software-Defined Assets, sensors & schedules via `./start_dagster.sh 3001`)*
+- **lakeFS UI**: [http://127.0.0.1:8020](http://127.0.0.1:8020) *(data + model registry, `./start_lakefs.sh`)*
 - **Interactive Executive UI**: [http://127.0.0.1:8000/ui](http://127.0.0.1:8000/ui) *(Live AI Simulator & Event Analytics)*
 - **Jenkins CI/CD Dashboard**: [http://127.0.0.1:8000/jenkins](http://127.0.0.1:8000/jenkins) *(Interactive Build Stages & Console Output)*
 - **TensorBoard Dashboard**: [http://localhost:6006](http://localhost:6006) *(Multi-Model Curves, HParams & Histograms)*
 - **MLflow Tracking UI**: [http://127.0.0.1:5000](http://127.0.0.1:5000) *(128 Runs & Registered Models in `mlflow.db`)*
-- **Apache Airflow Webserver**: [http://127.0.0.1:8081](http://127.0.0.1:8081) *(10-Task MLOps Orchestration DAG)*
 - **Swagger Interactive API Docs**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 - **GitHub Repository**: [https://github.com/AaravJagga7/college-event-management-](https://github.com/AaravJagga7/college-event-management-)
 - **DagsHub Remote**: [https://dagshub.com/AaravJagga7/college-event-management-](https://dagshub.com/AaravJagga7/college-event-management-)
@@ -62,8 +62,8 @@ The platform solves three mission-critical operational challenges concurrently:
 ```
    Data Versioning               Pipelines & Models                Tracking & Registries              Serving & Web
  ┌─────────────────┐           ┌────────────────────┐            ┌───────────────────────┐          ┌────────────────┐
- │ lakeFS + DVC    │ ────────> │ Apache Airflow     │ ─────────> │ Kubeflow Model Reg.   │ ───────> │ FastAPI        │
- │ 1,500 samples   │           │ 10-Task MLOps DAG  │            │ (KFMR v1alpha3)       │          │ Uvicorn Worker │
+ │ lakeFS + DVC    │ ────────> │ Dagster            │ ─────────> │ Kubeflow Model Reg.   │ ───────> │ FastAPI        │
+ │ 1,500 samples   │           │ Software-Def Assets│            │ (KFMR v1alpha3)       │          │ Uvicorn Worker │
  │ 21 Features     │           └────────────────────┘            ├───────────────────────┤          ├────────────────┤
  └─────────────────┘                     │                       │ MLflow (128 runs)     │          │ Analytics UI   │
                                          ▼                       ├───────────────────────┤          │ Jenkins CI UI  │
@@ -75,7 +75,7 @@ The platform solves three mission-critical operational challenges concurrently:
 
 - **Inference & Serving**: FastAPI, Uvicorn (multi-worker async), Pydantic v2 schemas.
 - **Model Registry**: **Kubeflow Model Registry (KFMR v1alpha3)** entity model with stage promotions (`Development` ➔ `Staging` ➔ `Production` ➔ `Archived`).
-- **Pipeline Orchestration**: **Apache Airflow 2.8.3** (`rvce_event_intelligence_mlops_pipeline` DAG).
+- **Pipeline Orchestration**: **Dagster** Software-Defined Assets (`dagster_orchestration/`), with asset checks, sensors and schedules.
 - **Experiment Tracking**:
   - **TensorBoard**: Scalars (RMSE, MAE, Cross-Entropy, Accuracy, F1, AUC), HParams parallel coordinates, error distribution histograms, confusion matrices.
   - **MLflow**: 128 recorded runs, parameters, metrics, and registered models (`sqlite:///mlflow.db`).
@@ -86,7 +86,7 @@ The platform solves three mission-critical operational challenges concurrently:
 
 ---
 
-## 🧪 Comprehensive Pre-Deployment Validation & Drift Checks (45/45 Tests)
+## 🧪 Comprehensive Pre-Deployment Validation & Drift Checks
 
 All 45 tests across 5 test suites pass in ~4.4 seconds:
 
@@ -133,10 +133,6 @@ event-management/
 │   ├── services.py              # Triple-task inference service & pre-warmed cache
 │   ├── ui.py                    # Executive event analytics dashboard
 │   └── jenkins_ui.py            # Real Jenkins 2.x interactive CI/CD dashboard
-├── airflow/
-│   ├── dags/
-│   │   └── rvce_event_intelligence_mlops_dag.py  # 10-Task MLOps DAG
-│   └── airflow.cfg              # Airflow runtime configuration
 ├── tests/
 │   ├── conftest.py              # Pytest session fixtures & client mocks
 │   ├── test_api.py              # 16 API endpoints & schema validation tests
@@ -155,8 +151,6 @@ event-management/
 ├── Dockerfile                   # Lean production Docker container (python:3.12-slim)
 ├── requirements.txt             # Full MLOps & Orchestration dependencies
 ├── requirements-api.txt         # Lightweight container inference dependencies
-├── start_airflow.sh             # Airflow scheduler & webserver launcher
-├── run_airflow_webserver.py     # Fork-safe Airflow WSGI webserver
 ├── start_mlflow.py              # MLflow server launcher bound to sqlite:///mlflow.db
 ├── start_tensorboard.py         # TensorBoard server launcher (port 6006)
 ├── track_tensorboard.py         # TensorBoard experiment logger (HParams & Scalars)
@@ -204,12 +198,9 @@ python start_tensorboard.py 6006 runs/college_event_tracking
 
 # Start MLflow Tracking Server (port 5000)
 python start_mlflow.py 5000
-
-# Start Apache Airflow Orchestrator (port 8081)
-./start_airflow.sh
 ```
 
-### 4. Execute Full 45-Test Validation Suite
+### 4. Execute the Full Test Suite (117 tests)
 
 ```bash
 pytest -v
@@ -217,32 +208,205 @@ pytest -v
 
 ---
 
-## 🔄 Airflow Orchestration DAG (`rvce_event_intelligence_mlops_pipeline`)
+## 🔄 Dagster Model Lifecycle (champion / challenger, governance, monitoring)
 
-The 10-task directed acyclic graph orchestrates the end-to-end lifecycle:
+> **Data provenance:** `rvce_8th_mile_data.csv` is generated by `generate_rvce_data.py` (seeded) from the real
+> 8th Mile venue and event catalogue. All infrastructure below runs for real (lakeFS server, Dagster, Aim,
+> Evidently, FastAPI), but model metrics describe this synthetic dataset until real booking records are loaded.
 
-```mermaid
-flowchart TD
-    A["validate_ingested_data"] --> B["check_features_and_drift"]
-    B --> C1["train_attendance"]
-    B --> C2["train_approval"]
-    B --> C3["train_budget"]
-    C1 --> D["evaluate_quality_gates\n(ShortCircuit on failure)"]
-    C2 --> D
-    C3 --> D
-    D --> E["promote_model_registry\n(Kubeflow v1alpha3)"]
-    E --> F1["sync_wandb_and_dagshub"]
-    E --> F2["verify_production_sla\n(P95 < 25ms)"]
-    F1 --> G["pipeline_completion_summary"]
-    F2 --> G
+```
+approval_model ─► model_card ─► register_challenger ─[beats_champion, blocking]─► promote_model ─► audit_log
+        └──────► risk_checklist (data quality · disparate impact · drift) ───────────────┘
+approval/attendance_production_monitoring  (every 6h)  ─►  retraining_trigger_sensor  ─►  approval_retraining_job
 ```
 
-Trigger DAG execution:
+| Piece | What it does |
+|:---|:---|
+| `mlops_lifecycle/registry.py` | lakeFS model registry: each version is a commit holding `model.pkl`, `metrics.json`, `model_card.md`, `data_commit.json`; roles are tags (`approval-champion`, `-previous-champion`, `-challenger`); promotions/rollbacks are commits with approver + reason metadata |
+| `beats_champion` (blocking check) | same held-out set; ROC-AUC ≥ +0.01, latency and size regress ≤ 10%; Markdown table + Plotly chart as metadata |
+| `risk_checklist` | data quality, disparate impact on `event_category` (min 0.80, configurable), equal opportunity, drift |
+| `manual_approval_job` / `rollback_job` | human promotion / rollback; approver + reason stored in the lakeFS commit; serving hot-reloads via `SERVING_RELOAD_URL` |
+| `*_production_monitoring` | Evidently DataDrift + ValueDrift (target/prediction) + Classification/Regression presets on logged predictions vs. lakeFS reference; delayed labels joined on `request_id`; HTML to lakeFS, snapshots to `evidently_workspace/` |
+| `retraining_trigger_sensor` | drift_share > threshold **or** accuracy drop > 5% **or** 500 new rows; 24h cooldown; run_key dedupe; reason in run config + tags |
+| `optuna_sweep_job` | Optuna TPE sweep on the training split; every trial is an Aim run; best params feed `approval_model` |
+| `scripts/drift_degradation_experiment.py` | covariate / concept / noise+missing / unseen-category shifts; writes the drift share at a 5% accuracy drop to `config.yaml` |
+| `scripts/replay_production_traffic.py` | replays the held-out bookings through the live API and posts their recorded outcomes to `/feedback` |
+
+Run the whole stack:
 ```bash
-export AIRFLOW_HOME="$(pwd)/airflow"
-export AIRFLOW__CORE__LOAD_EXAMPLES=False
-airflow dags trigger rvce_event_intelligence_mlops_pipeline
+./start_lakefs.sh                    # lakeFS server  http://127.0.0.1:8020  (data in .lakefs/server/)
+./start_dagster.sh 3001              # Dagster webserver + daemon (persistent .dagster_home/)
+uvicorn app.main:app --port 8050     # API + dashboard  http://127.0.0.1:8050/ui
+python scripts/drift_degradation_experiment.py
+python scripts/replay_production_traffic.py --api http://127.0.0.1:8050
+aim up --repo .aim                   # Aim UI (training curves, Optuna trials, monitoring runs)
 ```
+
+New API endpoints: `POST /reload` (hot-swap to the lakeFS champion), `POST /feedback` (delayed labels),
+`POST /monitoring/flush-logs`, `GET /api/mlops/{champion,comparison,trends,retraining,lineage,governance,risk,registry-status}`,
+`GET /api/dataset/summary`.
+
+---
+
+## 🧪 ClearML Training Pipeline (Step 1)
+
+Independent of the Dagster stack (no Dagster / MLflow / DVC imports). The data is read from lakeFS at an
+exact commit, and every task and model carries that commit.
+
+```
+load_data (lakeFS branch/tag/commit -> commit id) -> validate_data -> build_features
+   -> train_{attendance, budget, room} -> evaluate_{...} -> register_{...}
+```
+
+| Path | Purpose |
+|:---|:---|
+| `infra/clearml-server/docker-compose.yml` | self-hosted ClearML server 2.4.0 (pinned images, 127.0.0.1-only ports) |
+| `scripts/clearml/setup_server.sh` | starts Colima + server, generates API keys into `infra/clearml-server/.env`, writes `~/clearml.conf` |
+| `scripts/clearml/start_agents.sh` | `clearml-agent` workers: `default` (steps) and `services` (controllers), in `.venv-clearml-agent` |
+| `scripts/clearml/start_scheduler.sh` | TaskScheduler (weekly retrain + launch on new lakeFS commits) and TriggerScheduler (on `approved`) |
+| `scripts/clearml/demo_step1.sh` | end-to-end demo |
+| `configs/clearml/pipeline.yaml` | lakeFS ref, split, per-model estimator/params, promotion metric + minimum improvement |
+| `mlops_clearml/` | `pipeline.py` (PipelineController), `steps.py`, `modeling.py`, `registry.py`, `approve.py`, `scheduler.py`, `lakefs_io.py`, `validation.py` |
+| `feature_engineering.py` | the existing `extract_features` (moved unchanged out of the EDA script so it can be imported) |
+
+**Model Registry tags:** `staging` (every candidate), `production` (exactly one champion per model),
+`approved` (human sign-off via `approve.py`), `pending-approval` (when `promotion.require_approval: true`),
+`previous-production` (rollback target), `lakefs:<commit12>` (full commit id in model metadata).
+A candidate becomes `production` only if it beats the current champion **re-scored on the same held-out split**
+(attendance/budget: MAE, room: ROC-AUC) by the configured minimum improvement.
+
+"room" = the room-booking approval classifier (`TARGET_accept`); faculty allocation is not part of this pipeline.
+
+```bash
+./scripts/clearml/setup_server.sh          # ClearML UI http://localhost:8080
+./start_lakefs.sh &                        # lakeFS     http://127.0.0.1:8020
+./scripts/clearml/start_agents.sh start    # workers for queues default + services
+python -m mlops_clearml.pipeline           # controller here, steps on clearml-agent
+python -m mlops_clearml.pipeline --local   # everything as local subprocesses
+python -m mlops_clearml.pipeline --ref <lakeFS branch|commit>
+python -m mlops_clearml.approve list
+./scripts/clearml/start_scheduler.sh start
+./scripts/clearml/demo_step1.sh
+```
+`--remote` (controller on the `services` queue) needs the code committed and pushed: the agent clones the
+repository for the controller task, and untracked files are not part of ClearML's stored diff.
+The agent uses its own virtualenv because `clearml-agent`'s `virtualenv` dependency requires
+`packaging>=26.3`, which conflicts with `mlflow-skinny` in the project venv; tasks still run on the project interpreter.
+
+---
+
+## 🚀 Inference Service, Monitoring, Drift & Bias Testing (ClearML stack)
+
+| Piece | Run | Output |
+|:---|:---|:---|
+| FastAPI service `inference_service/` (`/predict/{attendance,budget,room}`, `/feedback`, `/reload`, `/model-info`, `/health`, `/ready`, `/metrics`; `X-API-Key`) | `scripts/monitoring/up.sh` (Docker) or `uvicorn inference_service.main:app --port 8060` | ClearML `production` models, local cache fallback; structlog JSON logs; SQLite store `reports/serving/predictions.sqlite` |
+| Prometheus + Grafana (+ Loki/Promtail: `up.sh --logs`) | `scripts/monitoring/up.sh` | Grafana http://localhost:3005 (dashboard "RVCE Inference — Model Monitoring"), Prometheus http://localhost:9090 with alert rules |
+| Traffic replay (bookings unseen by all three models + real outcomes) | `python scripts/serving/replay_traffic.py --api http://127.0.0.1:8060 --pace 1` | predictions + ground truth |
+| Serving monitor (Evidently drift + performance vs lakeFS tag `reference-v1`) | `python -m mlops_clearml.serving_monitor` | `reports/serving/drift_status.json` -> drift gauges; ClearML task `serving-monitor` |
+| Drift & degradation experiment (new semester, larger events, higher budgets, new building) | `python -m mlops_clearml.drift_experiment` | `reports/drift_degradation/` (plots, Evidently HTML, results.csv); ClearML task |
+| Model testing & bias (Deepchecks suites + Fairlearn) | `python -m mlops_clearml.model_testing` | `reports/model_testing/` (Deepchecks HTML, summary.json); ClearML task `model-testing-and-bias` |
+
+Requests carry raw booking fields; features are computed with the training code (`feature_engineering.extract_features`).
+History counters (`faculty_event_count`, `room_usage_count`, `earlier_clash_count`) must come from the booking system:
+computing them over a small batch shrinks them ~5x and was shown to fake drift and degradation.
+
+---
+
+## 🔁 Retraining, Champion vs Challenger & Approval (ClearML)
+
+```
+TaskScheduler (daily 03:00 UTC)            mlops_clearml/scheduler.py
+  -> Evidently drift + rolling MAE           serving_monitor on the API's logged requests vs lakeFS tag reference-v1
+  -> thresholds + min samples + cooldown     mlops_clearml/retrain_trigger.py (every decision = ClearML task)
+  -> lakeFS branch retrain-<UTC time>
+  -> ClearML pipeline, challenger mode       register_<model> tags `challenger` (never promotes)
+  -> compare_<model>                         mlops_clearml/compare.py
+  -> human `approved` tag                    approve.py or ClearML UI (TriggerScheduler on-approved)
+  -> promote: production -> challenger, old champion `archived`, FastAPI /reload
+```
+
+| Trigger rule | Value (configs/clearml/pipeline.yaml `retraining`) |
+|:---|:---|
+| drift share > threshold | 0.1818, only with >= 200 logged requests |
+| rolling MAE > ratio x champion held-out MAE | 1.2x, only with >= 100 labelled requests |
+| new raw rows on lakeFS main since champion commit | >= 500 |
+| cooldown | at most one retrain per 7 days |
+
+| Comparison | How |
+|:---|:---|
+| Holdout | challenger's test split at lakeFS tag `holdout-<commit12>`, minus every booking the champion trained on |
+| Metrics | MAE / RMSE / R² / MAPE (regressors), ROC-AUC / F1 / accuracy (room) for both models, side by side in ClearML |
+| Statistics | paired bootstrap of the metric gain (95% CI must exclude 0) + paired t-test on absolute errors |
+| Slices | event category, event type, faculty designation, venue size (the data has no department column) |
+| Fairness | Fairlearn MetricFrame for both models |
+| Latency / size | timeit p50/p95 single-row, batch rows/s, pickle size |
+| Live | shadow deployment: the API scores the challenger on real requests in the background, returns only the champion |
+| Report | Evidently model-comparison HTML + comparison.json / CSVs as ClearML artifacts |
+
+**Promotion rule:** MAE at least 2% lower (ROC-AUC +0.005 for room) and statistically significant; no key slice
+worse than tolerance (10% MAE / 0.03 accuracy); no fairness gap worse by > 0.05; p95 latency <= 1.25x champion
+and <= 50 ms; then a human adds `approved`.
+
+```bash
+python -m mlops_clearml.retrain_trigger --dry-run          # decide + log, never launch
+python -m mlops_clearml.retrain_trigger --force --reason "new semester data"
+python -m mlops_clearml.compare --model budget             # rerun the comparison for the newest challenger
+python -m mlops_clearml.approve list
+python -m mlops_clearml.approve approve <model_id> --approver <name> --reason "<why>"
+python -m mlops_clearml.approve rollback budget-regressor --approver <name> --reason "<why>"
+./scripts/clearml/start_scheduler.sh start                 # daily trigger + on-approved promotion
+```
+
+---
+
+## 👩‍🏫 Faculty Allocation Model (department coordinators)
+
+Allocates a faculty coordinator for a department's event, **only from that department**, and queues a notification.
+
+| Data | Source |
+|:---|:---|
+| `data/faculty/faculty_roster.csv` | **real** roster: 183 faculty, 13 departments/programmes, names + institutional emails |
+| `data/faculty/faculty_profiles_synthetic.csv` | **synthetic**: years of experience, interest per event category, monthly capacity |
+| `data/faculty/department_events_synthetic.csv` | **synthetic**: 4,000 department events 2023-2025 with the coordinator assigned |
+
+Generated by `scripts/faculty/generate_data.py` (seeded), committed to lakeFS `raw/faculty/` by `scripts/faculty/push_to_lakefs.py`.
+
+**Model:** `HistGradientBoostingClassifier` scoring (event, candidate) pairs, candidates ranked by probability
+(a different algorithm from the booking models). Hard rules, never learned: same department only; no faculty already
+coordinating an overlapping event; monthly capacity respected. Evaluated on the newest 20% of events (time split):
+top-1, top-3, MRR against least-loaded and random baselines, per-department slices, workload Gini and the share of
+picks by title (Dr./Prof./none).
+
+**Everywhere else:** ClearML pipeline branch `load_faculty_data -> train_faculty -> evaluate_faculty -> register_faculty
+-> compare_faculty` (same lakeFS ref, same challenger/approval/archived/rollback flow, model `faculty-allocation-ranker`);
+retraining trigger counts new department events; FastAPI `POST /allocate/faculty`, `GET /allocate/departments`,
+`GET /allocate/notifications`, `POST /allocate/notifications/dispatch`; Prometheus + Grafana allocation and notification
+panels; tests in CI and Jenkins.
+
+**Notifications:** every assignment queues an email in the outbox (SQLite `notifications`). Nothing is sent unless
+`NOTIFY_SMTP_HOST` is configured for the API; set `NOTIFY_REDIRECT_TO` to route all mail to a test inbox while trialling.
+`python scripts/faculty/send_notifications.py [--send]`.
+
+---
+
+## 🏛️ Event → Department Router & Conference Teams
+
+A second, separate model routes any college event or conference to its organising department; teachers of that
+department are then assigned to the event's roles.
+
+* **Data:** `data/faculty/college_events_synthetic.csv`: 3,000 **synthetic** events (IEEE/ACM/Springer international
+  conferences, national conferences, workshops, FDPs, symposia, hackathons, guest lectures, project expos) for all 13
+  departments of the real roster, ~20% with topics borrowed from related departments (`scripts/faculty/generate_college_events.py`).
+* **Model** `event-department-router`: TF-IDF (word + char n-grams) + LogisticRegression on title/description/format/sponsor.
+  Held-out (newest 20%): accuracy 90.2%, macro-F1 0.900, top-2 98.5%. Below 0.60 confidence the API asks for the department.
+* **Teams:** conference = General Chair (Dr., most experienced) + Program Chair (Dr.) + 2 Session Chairs + Coordinator;
+  workshop/FDP/symposium = Coordinator + Co-coordinator; hackathon/expo = Coordinator + 2 Judges; guest lecture = Coordinator.
+  Ranked by the faculty ranker, department-only, clash and capacity rules, one role per teacher. Each assignment queues a notification.
+* **Everywhere:** lakeFS `raw/faculty/college_events_synthetic.csv`; ClearML pipeline branch
+  `load_router_data -> train_router -> evaluate_router -> register_router -> compare_router`; same challenger/approval flow;
+  `POST /assign/event`; Prometheus/Grafana routing + roles panels; tests in CI/Jenkins.
+
+`./scripts/start_all.sh` starts the whole stack after a reboot. Poster: `docs/poster/rvce_mlops_poster.pdf`.
 
 ---
 

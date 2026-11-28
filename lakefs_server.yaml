@@ -1,1 +1,19 @@
-# lakeFS server quickstart config
+# lakeFS server configuration for local development (started by ./start_lakefs.sh)
+# Port 8020: port 8000 is commonly taken by other local services.
+# The encryption secret is NOT stored here: start_lakefs.sh generates
+# .lakefs/server/secret on first start and passes it via LAKEFS_AUTH_ENCRYPT_SECRET_KEY.
+listen_address: "127.0.0.1:8020"
+
+database:
+  type: local
+  local:
+    path: ".lakefs/server/metadata"
+
+blockstore:
+  type: local
+  local:
+    path: ".lakefs/server/data"
+
+logging:
+  level: WARN
+  output: ".lakefs/server/lakefs.log"

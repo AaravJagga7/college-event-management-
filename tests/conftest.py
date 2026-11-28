@@ -4,6 +4,20 @@ Pytest Test Fixtures and Setup
 
 import os
 import subprocess
+import tempfile
+
+# Hermetic test environment (must be set before app / lakefs_versioning imports):
+#  * prediction log + audit log go to temp dirs, never the production ones
+#  * lakeFS: tests use the offline store and never write to a running lakeFS server,
+#    unless LAKEFS_TEST_LIVE=1 is set explicitly
+os.environ.setdefault("INFERENCE_CREATE_APP", "0")
+os.environ.setdefault("AIM_REPO", tempfile.mkdtemp(prefix="rvce-test-aim-"))  # never write test runs into the project .aim  # tests build their own app (never the real prediction store)
+os.environ.setdefault("PREDICTION_LOG_DIR", tempfile.mkdtemp(prefix="rvce-test-predlogs-"))
+os.environ.setdefault("AUDIT_LOG_PATH", os.path.join(tempfile.mkdtemp(prefix="rvce-test-audit-"), "audit_log.jsonl"))
+if os.environ.get("LAKEFS_TEST_LIVE") != "1":
+    os.environ["LAKEFS_ENDPOINT"] = "http://127.0.0.1:9/api/v1"  # closed port -> offline fallback
+    os.environ["LAKEFS_LOCAL_STORE"] = tempfile.mkdtemp(prefix="rvce-test-lakefs-store-")
+
 import pytest
 import pandas as pd
 import numpy as np

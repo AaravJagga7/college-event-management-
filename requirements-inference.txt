@@ -1,0 +1,14 @@
+# Inference service image. Versions pinned to the training environment so pickled
+# scikit-learn models load identically (models are trained with Python 3.9 / sklearn 1.6.1).
+fastapi==0.128.8
+uvicorn[standard]==0.39.0
+pydantic==2.13.5
+pydantic-settings==2.11.0
+structlog==25.5.0
+prometheus-client==0.26.0
+clearml==2.2.0
+scikit-learn==1.6.1
+numpy==2.0.2
+pandas==2.3.3
+scipy==1.13.1
+joblib==1.5.3

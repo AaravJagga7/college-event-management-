@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RVCE MLOps Project Poster</title>
+<style>
+  @page { size: 1240px 1754px; margin: 0; }
+  :root {
+    --navy: #0f2c63; --navy2: #1d4f9c; --sky: #e9f2fc; --sky-line: #9cc1ea;
+    --blue: #2563c9; --blue-bg: #e6f0fd; --purple: #7b3fc4; --purple-bg: #f2eafc; --green: #2f8f3a; --green-bg: #eaf6e8;
+    --ink: #13213d; --muted: #4a5a78; --gold: #f6d24a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1240px; height: 1754px; background: #fff; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .poster { width: 1240px; height: 1754px; padding: 0 0 22px; display: flex; flex-direction: column; background: #f7f9fd; }
+
+  /* header */
+  header { background: linear-gradient(100deg, #0b2152 0%, #163f86 55%, #1f56b0 100%); color: #fff; display: flex; align-items: center;
+           padding: 20px 34px; gap: 26px; position: relative; overflow: hidden; }
+  header::after { content: ""; position: absolute; right: -80px; top: -60px; width: 420px; height: 260px; border-radius: 50%;
+                  background: rgba(255,255,255,0.06); }
+  .logo { display: flex; align-items: center; gap: 14px; padding-right: 26px; border-right: 2px solid rgba(255,255,255,0.35); }
+  .seal { width: 86px; height: 86px; border-radius: 50%; background: #fff; border: 4px solid var(--gold); display: grid; place-items: center;
+          color: var(--navy); font-weight: 900; font-size: 25px; letter-spacing: 1px; }
+  .seal img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
+  .college { font-size: 21px; line-height: 1.2; font-weight: 600; }
+  .titles { flex: 1; text-align: center; z-index: 1; }
+  .titles h1 { font-size: 42px; font-weight: 800; letter-spacing: 0.3px; }
+  .titles .sub { font-size: 21px; margin-top: 4px; opacity: 0.95; }
+  .titles .proj { font-size: 23px; margin-top: 8px; font-weight: 800; color: var(--gold); }
+  .titles .proj span { color: #fff; font-weight: 700; }
+
+  /* top three */
+  .top { margin: 16px 22px 0; background: var(--sky); border: 2px solid var(--sky-line); border-radius: 18px; display: grid;
+         grid-template-columns: 1fr 1fr 1fr; padding: 14px 6px; }
+  .top > div { padding: 0 16px; }
+  .top > div + div { border-left: 2px solid var(--sky-line); }
+  .hd { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; color: var(--navy); margin-bottom: 7px; }
+  .hd svg { width: 34px; height: 34px; flex-shrink: 0; }
+  .top p, .top li { font-size: 13.4px; line-height: 1.42; color: var(--ink); }
+  .top ul { padding-left: 16px; }
+  .top b { color: var(--navy); }
+
+  /* pipeline */
+  .pipe { margin: 16px 22px 0; border: 2px solid var(--sky-line); border-radius: 18px; background: #fff; padding: 0 16px 14px; position: relative; flex: 1; display: flex; flex-direction: column; }
+  .pipe-title { align-self: center; margin-top: -19px; background: linear-gradient(90deg, #0f2c63, #1f56b0); color: #fff; font-weight: 800;
+                font-size: 25px; padding: 7px 70px; border-radius: 24px; box-shadow: 0 3px 8px rgba(15,44,99,0.25); }
+  .phases { display: grid; grid-template-columns: 1fr 26px 1fr 26px 1fr; margin-top: 12px; flex: 1; }
+  .arrow { display: grid; place-items: center; color: var(--navy2); font-size: 28px; font-weight: 900; }
+  .phase { border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+  .phase .ph { color: #fff; display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+  .phase .ph svg { width: 42px; height: 42px; flex-shrink: 0; }
+  .phase .ph .n { font-size: 22px; font-weight: 800; }
+  .phase .ph .t { font-size: 14px; font-weight: 600; opacity: 0.95; }
+  .p1 .ph { background: linear-gradient(90deg, #1d4f9c, #2f6fd1); } .p1 { background: var(--blue-bg); }
+  .p2 .ph { background: linear-gradient(90deg, #6a2fb3, #8b52d6); } .p2 { background: var(--purple-bg); }
+  .p3 .ph { background: linear-gradient(90deg, #237a2f, #3a9e46); } .p3 { background: var(--green-bg); }
+  .steps { list-style: none; padding: 12px 12px 10px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; flex: 1; }
+  .steps li { display: grid; grid-template-columns: 28px 1fr; gap: 8px; align-items: start; }
+  .num { width: 26px; height: 26px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-size: 14px; font-weight: 800; margin-top: 1px; }
+  .p1 .num { background: var(--blue); } .p2 .num { background: var(--purple); } .p3 .num { background: var(--green); }
+  .steps .s { font-weight: 800; font-size: 16.5px; }
+  .steps .d { font-size: 13.6px; line-height: 1.38; color: var(--muted); margin-top: 2px; }
+  .steps .d b { color: var(--ink); font-weight: 700; }
+  .loop { align-self: center; margin-top: 10px; background: linear-gradient(90deg, #0f2c63, #1f56b0); color: #fff; font-weight: 800; font-size: 17px;
+          padding: 7px 34px; border-radius: 20px; }
+  .loop small { font-weight: 500; opacity: 0.9; font-size: 13px; }
+
+  /* bottom */
+  .bottom { display: grid; grid-template-columns: 1.12fr 1fr; gap: 16px; margin: 16px 22px 0; }
+  .card { background: #fff; border: 2px solid var(--sky-line); border-radius: 18px; padding: 12px 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.4px; }
+  th { text-align: left; background: var(--navy); color: #fff; padding: 5px 7px; font-size: 12px; }
+  td { padding: 4px 7px; border-bottom: 1px solid #dfe7f3; vertical-align: top; }
+  tr:nth-child(even) td { background: #f5f8fd; }
+  td.m { font-weight: 800; color: var(--navy); white-space: nowrap; }
+  .card ul { padding-left: 17px; font-size: 12.8px; line-height: 1.42; }
+  .card li { margin-bottom: 3px; }
+  .card li b { color: var(--navy); }
+  .stack { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: var(--sky); color: var(--navy); border: 1px solid var(--sky-line); }
+  .note { font-size: 10.6px; color: var(--muted); margin-top: 6px; line-height: 1.35; }
+  footer { margin: 10px 22px 0; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="poster">
+
+  <header>
+    <div class="logo">
+      <div class="seal" id="seal">RVCE</div>
+      <div class="college">RV College of<br>Engineering<sup>®</sup></div>
+    </div>
+    <div class="titles">
+      <h1>Machine Learning Operations (MLOps)</h1>
+      <div class="sub">Department of CSE (AIML) &nbsp;|&nbsp; V Semester &nbsp;|&nbsp; 2026–27</div>
+      <div class="proj">Project Title: <span>RVCE Event Intelligence — Attendance, Budget, Venue Approval &amp; Faculty Allocation</span></div>
+    </div>
+  </header>
+
+  <section class="top">
+    <div>
+      <div class="hd"><svg viewBox="0 0 40 40" fill="none" stroke="#0f2c63" stroke-width="2.6"><rect x="6" y="8" width="28" height="26" rx="3"/><path d="M6 15h28M13 5v6M27 5v6"/><path d="M13 23l4 4 9-9" stroke="#2f8f3a"/></svg>Use Case Overview</div>
+      <p>Every campus event (8th Mile fest bookings, department events, IEEE/ACM conferences) needs a <b>room decision</b>, a <b>turnout and budget estimate</b>, and <b>teachers assigned</b>. Today this is manual and causes clashes and over/under-budgeting.</p>
+      <p style="margin-top:5px">We predict <b>attendance</b>, <b>budget (₹)</b> and <b>room-booking approval</b>, route each event to its <b>department</b>, and allocate that department's <b>faculty coordinators / chairs</b> with notifications.</p>
+    </div>
+    <div>
+      <div class="hd"><svg viewBox="0 0 40 40" fill="none" stroke="#0f2c63" stroke-width="2.6"><ellipse cx="20" cy="9" rx="13" ry="4.5"/><path d="M7 9v22c0 2.5 5.8 4.5 13 4.5s13-2 13-4.5V9"/><path d="M7 16c0 2.5 5.8 4.5 13 4.5S33 18.5 33 16M7 23.5c0 2.5 5.8 4.5 13 4.5s13-2 13-4.5"/></svg>Dataset &amp; Task</div>
+      <ul>
+        <li><b>Bookings:</b> 1,500 RVCE venue requests, 21 raw → 25 engineered features (temporal, clash engine, capacity).</li>
+        <li><b>Faculty:</b> 183 real teachers, 13 departments (names, emails).</li>
+        <li><b>Synthetic:</b> 4,000 department events, 3,000 conferences/workshops (IEEE, ACM, AICTE…), faculty profiles.</li>
+        <li><b>Tasks:</b> 2 regressions (attendance, budget), 1 classifier (approval), 1 ranker (faculty), 1 text classifier (event→department).</li>
+      </ul>
+    </div>
+    <div>
+      <div class="hd"><svg viewBox="0 0 40 40" fill="none" stroke="#0f2c63" stroke-width="2.6"><circle cx="20" cy="20" r="14"/><circle cx="20" cy="20" r="8"/><circle cx="20" cy="20" r="2.4" fill="#0f2c63"/><path d="M20 20L33 7M29 7h4v4" stroke="#c43c3c"/></svg>Business Impact</div>
+      <ul>
+        <li><b>Fewer clashes:</b> double-booking and teacher overlap blocked by hard rules.</li>
+        <li><b>Budget planning:</b> ₹ estimate within <b>3.6%</b> (MAPE) on held-out events.</li>
+        <li><b>Faculty workload:</b> fair, department-only allocation with capacity limits; <b>2.5×</b> better than "least-loaded" assignment.</li>
+        <li><b>Trust:</b> every model traceable to data commit, code, run and approver; safe rollback.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="pipe">
+    <div class="pipe-title">MLOps Pipeline</div>
+    <div class="phases">
+      <div class="phase p1">
+        <div class="ph"><svg viewBox="0 0 44 44" fill="none" stroke="#fff" stroke-width="2.6"><circle cx="22" cy="22" r="9"/><path d="M22 4v6M22 34v6M4 22h6M34 22h6M9.3 9.3l4.2 4.2M30.5 30.5l4.2 4.2M9.3 34.7l4.2-4.2M30.5 13.5l4.2-4.2"/><path d="M19 19.5l-2.5 2.5 2.5 2.5M25 19.5l2.5 2.5-2.5 2.5"/></svg>
+          <div><div class="n">Phase 1</div><div class="t">Development &amp; Reproducibility</div></div></div>
+        <ol class="steps">
+          <li><span class="num">1</span><div><div class="s">Data Acquisition &amp; Approval</div><div class="d">lakeFS commits; <b>12 validation checks</b> (schema, domains, dates) gate the pipeline</div></div></li>
+          <li><span class="num">2</span><div><div class="s">Exploratory Data Analysis</div><div class="d">turnout, category &amp; venue mix; 55% of rejections are <b>room conflicts</b></div></div></li>
+          <li><span class="num">3</span><div><div class="s">Feature Engineering</div><div class="d"><b>25 features</b>, interval-overlap clash engine, leakage firewalls per target</div></div></li>
+          <li><span class="num">4</span><div><div class="s">Baseline Model Development</div><div class="d">RF / Gradient Boosting; least-loaded &amp; random baselines for allocation</div></div></li>
+          <li><span class="num">5</span><div><div class="s">Version Control</div><div class="d">Git + post-commit hook that triggers CI builds</div></div></li>
+          <li><span class="num">6</span><div><div class="s">Data Versioning</div><div class="d"><b>lakeFS</b> branches/tags (reference-v1, holdout-*, retrain-*); commit id on every model</div></div></li>
+          <li><span class="num">7</span><div><div class="s">Experiment Tracking</div><div class="d"><b>ClearML</b> tasks + <b>Aim</b> runs; <b>Optuna</b> 25-trial sweep (best CV AUC 0.864)</div></div></li>
+          <li><span class="num">8</span><div><div class="s">Initial Model Evaluation</div><div class="d">held-out / chronological splits, slice metrics per event category &amp; department</div></div></li>
+        </ol>
+      </div>
+      <div class="arrow">➜</div>
+      <div class="phase p2">
+        <div class="ph"><svg viewBox="0 0 44 44" fill="none" stroke="#fff" stroke-width="2.6"><path d="M13 32h-1.5a8.5 8.5 0 010-17 11 11 0 0121 2.5 7 7 0 01.5 14.5H31"/><path d="M22 20v16M16.5 25.5L22 20l5.5 5.5"/></svg>
+          <div><div class="n">Phase 2</div><div class="t">Productionization &amp; Deployment</div></div></div>
+        <ol class="steps">
+          <li><span class="num">1</span><div><div class="s">Model Testing</div><div class="d"><b>204 pytest</b> tests; <b>Deepchecks</b> integrity, train-test &amp; evaluation suites</div></div></li>
+          <li><span class="num">2</span><div><div class="s">Model-Risk / Quality Checks</div><div class="d"><b>Fairlearn</b> parity, monotonicity, risk checklist (data quality · bias · drift)</div></div></li>
+          <li><span class="num">3</span><div><div class="s">Model Registry</div><div class="d"><b>ClearML</b> registry: staging → challenger → production → archived</div></div></li>
+          <li><span class="num">4</span><div><div class="s">Inference Service</div><div class="d"><b>FastAPI</b> + Pydantic, API key; /predict, /allocate/faculty, /assign/event, /reload</div></div></li>
+          <li><span class="num">5</span><div><div class="s">Containerization</div><div class="d"><b>Docker</b> (Colima) + Compose; pinned Python 3.9 / sklearn 1.6.1 image</div></div></li>
+          <li><span class="num">6</span><div><div class="s">Continuous Integration / Continuous Deployment</div><div class="d"><b>Jenkins</b> (config-as-code, 9-stage Jenkinsfile, JUnit) + file-watch CI</div></div></li>
+          <li><span class="num">7</span><div><div class="s">Deployment</div><div class="d">hot-swap <b>/reload</b> from registry, local cache fallback, <b>shadow</b> challenger</div></div></li>
+        </ol>
+      </div>
+      <div class="arrow">➜</div>
+      <div class="phase p3">
+        <div class="ph"><svg viewBox="0 0 44 44" fill="none" stroke="#fff" stroke-width="2.6"><rect x="5" y="7" width="34" height="23" rx="2.5"/><path d="M15 37h14M22 30v7"/><path d="M9 20h6l3-6 4 11 3-5h10"/></svg>
+          <div><div class="n">Phase 3</div><div class="t">Monitoring, Feedback &amp; Governance</div></div></div>
+        <ol class="steps">
+          <li><span class="num">1</span><div><div class="s">Model Monitoring</div><div class="d"><b>Evidently</b> data/prediction drift + regression &amp; classification quality vs lakeFS reference</div></div></li>
+          <li><span class="num">2</span><div><div class="s">Logging</div><div class="d"><b>structlog</b> JSON → <b>Loki</b>; predictions + delayed ground truth in a store</div></div></li>
+          <li><span class="num">3</span><div><div class="s">Performance Dashboard</div><div class="d"><b>Prometheus + Grafana</b>: p50/p95, errors, drift, rolling MAE, allocations</div></div></li>
+          <li><span class="num">4</span><div><div class="s">Drift / Degradation Experiment</div><div class="d">new semester · larger events · higher budgets · new building, before/after plots</div></div></li>
+          <li><span class="num">5</span><div><div class="s">Retraining Trigger</div><div class="d">daily ClearML scheduler: drift, rolling MAE, new data; <b>7-day cooldown</b>, min samples</div></div></li>
+          <li><span class="num">6</span><div><div class="s">Model Comparison</div><div class="d">same lakeFS holdout, paired bootstrap, slices, fairness, latency, Evidently report</div></div></li>
+          <li><span class="num">7</span><div><div class="s">Governance &amp; Model Card</div><div class="d">human <b>approved</b> tag, archived rollback, model cards, audit trail</div></div></li>
+        </ol>
+      </div>
+    </div>
+    <div class="loop">⟲ Continuous Improvement Loop &nbsp;<small>drift / MAE → lakeFS branch → retrain challenger → compare → approve → promote</small></div>
+  </section>
+
+  <section class="bottom">
+    <div class="card">
+      <div class="hd"><svg viewBox="0 0 40 40"><rect x="4" y="4" width="32" height="32" rx="5" fill="#0f2c63"/><rect x="11" y="20" width="4" height="10" fill="#fff"/><rect x="18" y="14" width="4" height="16" fill="#fff"/><rect x="25" y="9" width="4" height="21" fill="#fff"/></svg>Results</div>
+      <table>
+        <tr><th>Model (algorithm)</th><th>Held-out result</th><th>Comparison</th></tr>
+        <tr><td>Attendance (Gradient Boosting)</td><td class="m">MAE 87.7 · R² 0.83</td><td>live MAE 84.6 on unseen bookings</td></tr>
+        <tr><td>Budget (Gradient Boosting)</td><td class="m">MAE ₹3,687 · MAPE 3.6%</td><td>R² 0.999</td></tr>
+        <tr><td>Room approval (Random Forest)</td><td class="m">ROC-AUC 0.890 · F1 0.929</td><td>accuracy 88.3% (live 80.6%)</td></tr>
+        <tr><td>Faculty ranker (HistGradientBoosting)</td><td class="m">Top-1 35% · Top-3 66%</td><td>least-loaded 14% · random 6%</td></tr>
+        <tr><td>Event → department (TF-IDF + LogReg)</td><td class="m">Acc 90.2% · Top-2 98.5%</td><td>macro-F1 0.90 over 13 depts</td></tr>
+        <tr><td>Drift: cost inflation</td><td class="m">budget MAE +2,196%</td><td>drift share stays 0 → needs ground truth</td></tr>
+        <tr><td>Drift: new building / larger events</td><td class="m">attendance MAE +240% / +312%</td><td>detected (drift 0.14–0.18)</td></tr>
+        <tr><td>Serving</td><td class="m">p95 ≈ 8 ms / request</td><td>0 errors over 900 replayed requests</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <div class="hd"><svg viewBox="0 0 40 40" fill="none" stroke="#0f2c63" stroke-width="2.6"><circle cx="20" cy="20" r="14"/><circle cx="20" cy="20" r="8"/><circle cx="20" cy="20" r="2.4" fill="#0f2c63"/><path d="M20 20L33 7M29 7h4v4" stroke="#c43c3c"/></svg>Key Outcomes</div>
+      <ul>
+        <li><b>End-to-end, reproducible:</b> lakeFS commit → ClearML pipeline (25 steps on agents) → registry → FastAPI, all traceable.</li>
+        <li><b>Safe promotion:</b> challengers must beat the champion significantly on the same holdout and be approved by a human; identical retrains were correctly rejected.</li>
+        <li><b>Monitoring found real issues:</b> budget error 5× live (uses forecast attendance), cost inflation invisible to drift metrics → MAE trigger added.</li>
+        <li><b>Fairness surfaced:</b> approval disparate impact 0.77 &lt; 0.80; Fairlearn ThresholdOptimizer raises it to 0.90 for −2 pt accuracy.</li>
+        <li><b>Faculty allocation:</b> department-only teams for conferences (General/Program/Session chairs) with clash-free scheduling and queued notifications.</li>
+      </ul>
+      <div class="stack">
+        <span class="chip">lakeFS</span><span class="chip">ClearML</span><span class="chip">Optuna</span><span class="chip">Aim</span><span class="chip">scikit-learn</span><span class="chip">Evidently</span><span class="chip">Deepchecks</span><span class="chip">Fairlearn</span><span class="chip">FastAPI</span><span class="chip">structlog</span><span class="chip">Loki</span><span class="chip">Prometheus</span><span class="chip">Grafana</span><span class="chip">Docker</span><span class="chip">Jenkins</span><span class="chip">pytest</span>
+      </div>
+      <div class="note">Data note: booking records, faculty profiles and department/conference events are synthetic (seeded generators); the faculty roster is real.</div>
+    </div>
+  </section>
+
+  <footer><span>RV College of Engineering · Department of CSE (AIML) · MLOps Project 2026–27</span><span>Team: ____________________ &nbsp;&nbsp; Guide: ____________________</span></footer>
+</div>
+<script>
+  // Optional: put the official college logo next to this file as logo.png and it replaces the text seal.
+  const img = new Image();
+  img.onload = () => { const s = document.getElementById("seal"); s.textContent = ""; s.appendChild(img); };
+  img.src = "logo.png";
+</script>
+</body>
+</html>
