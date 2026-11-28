@@ -41,8 +41,29 @@ def unit_tests() -> Dict[str, Any]:
     result = {k: int(suite.get(k, 0)) for k in ("tests", "failures", "errors", "skipped")}
     result["coverage"] = coverage_percent()
     if proc.returncode != 0:
+        if os.getenv("GITHUB_ACTIONS"):
+            for line in failure_annotations(junit, proc.stdout):
+                print(line)
         raise GateFailed(f"unit tests failed: {result}\n{proc.stdout[-2500:]}")
     return result
+
+
+def failure_annotations(junit: str, output: str = "", limit: int = 9) -> List[str]:
+    """GitHub `::error::` lines naming each failing test, so the reason shows on the PR itself."""
+    def clean(text: str) -> str:
+        return text.replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+
+    cases = []
+    if os.path.isfile(junit):
+        for case in ET.parse(junit).getroot().iter("testcase"):  # nosec B314 - our own pytest run
+            for bad in [c for c in case if c.tag in ("failure", "error")]:
+                detail = (bad.get("message") or "") + "\n" + (bad.text or "")[-700:]
+                cases.append(f"::error title={case.get('classname')}.{case.get('name')}::{clean(detail[:1100])}")
+    if not cases:
+        return [f"::error title=pytest::{clean(output[-1500:])}"]
+    names = [c.split("::")[1].replace("error title=", "") for c in cases]
+    summary = [f"::error title={len(cases)} failing tests::{clean(chr(10).join(names)[:3000])}"]
+    return summary + cases[:limit]
 
 
 def coverage_percent(path: str = COVERAGE_XML) -> float:

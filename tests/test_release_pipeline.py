@@ -371,3 +371,12 @@ def test_router_wait():
     deploy.router_wait("http://r", http=Http([502, 200]), sleep=lambda s: None)
     with pytest.raises(GateFailed, match="router"):
         deploy.router_wait("http://r", timeout_s=0, http=Http([502]), sleep=lambda s: None)
+
+
+def test_failure_annotations(tmp_path):
+    junit = tmp_path / "j.xml"
+    junit.write_text('<testsuites><testsuite><testcase classname="t" name="a"><failure message="boom 50%">trace</failure>'
+                     '</testcase><testcase classname="t" name="ok"/></testsuite></testsuites>')
+    lines = checks.failure_annotations(str(junit))
+    assert lines[0].startswith("::error title=1 failing tests::") and "boom 50%25" in lines[1] and "\n" not in lines[1]
+    assert checks.failure_annotations(str(tmp_path / "missing.xml"), "log tail")[0].endswith("log tail")
