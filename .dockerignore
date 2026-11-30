@@ -32,3 +32,5 @@ college_event_ml_package.zip
 *.log
 .DS_Store
 
+
+.env.notify

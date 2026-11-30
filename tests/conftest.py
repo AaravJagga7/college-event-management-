@@ -73,3 +73,41 @@ def sample_proposal_payload():
         "earlier_clash_count": 0
     }
 
+
+
+# ------------------------------------------------------------------------------
+# Some tests materialise training assets, which write into the project folder. Put the served models and the
+# published results back afterwards, so running tests (pytest, CI, Jenkins) never changes what the app serves.
+# ------------------------------------------------------------------------------
+PROTECTED = ["reports/models", "reports/holdout", "reports/governance", "reports/champion_metrics.json",
+             "reports/kubeflow_model_registry.json", "reports/evidently_drift_report.json",
+             "reports/evidently_drift_report.html", "reports/optuna_best_params.json", "features_ready.csv",
+             ".lakefs/ledger.json"]
+_saved = {}
+
+
+def _protected_files():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for entry in PROTECTED:
+        path = os.path.join(root, entry)
+        if os.path.isfile(path):
+            yield path
+        for folder, _, names in os.walk(path):
+            yield from (os.path.join(folder, name) for name in names)
+
+
+def pytest_sessionstart(session):
+    for path in _protected_files():
+        with open(path, "rb") as f:
+            _saved[path] = f.read()
+
+
+def pytest_sessionfinish(session, exitstatus):
+    for path, content in _saved.items():
+        if os.path.isfile(path):
+            with open(path, "rb") as f:
+                if f.read() == content:
+                    continue
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(content)

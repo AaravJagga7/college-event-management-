@@ -83,7 +83,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(inference_requests_total{status=~\"4..|5..\",endpoint!~\"/metrics|/health|/ready\"}[$__rate_interval])) / clamp_min(sum(rate(inference_requests_total{endpoint!~\"/metrics|/health|/ready\"}[$__rate_interval])), 1e-9)",
+          "expr": "(sum(rate(inference_requests_total{status=~\"4..|5..\",endpoint!~\"/metrics|/health|/ready\"}[$__rate_interval])) or vector(0)) / clamp_min(sum(rate(inference_requests_total{endpoint!~\"/metrics|/health|/ready\"}[$__rate_interval])), 1e-9)",
           "legendFormat": "",
           "refId": "A"
         }
@@ -852,7 +852,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(inference_notifications_queued_total)",
+          "expr": "sum(inference_notifications_queued_total) or vector(0)",
           "legendFormat": "queued",
           "refId": "A"
         }

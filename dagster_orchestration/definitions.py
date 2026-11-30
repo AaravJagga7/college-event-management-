@@ -22,6 +22,7 @@ from dagster_orchestration.assets import (
     budget_model,
     model_quality_gate,
     evidently_drift_report,
+    drift_visualization_artifacts,
     lakefs_model_registry,
     kubeflow_model_registry,
     lakefs_pipeline_commit
@@ -48,6 +49,7 @@ all_mlops_assets = [
     budget_model,
     model_quality_gate,
     evidently_drift_report,
+    drift_visualization_artifacts,
     lakefs_model_registry,
     kubeflow_model_registry,
     lakefs_pipeline_commit

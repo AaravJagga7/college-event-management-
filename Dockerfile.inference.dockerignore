@@ -4,5 +4,9 @@
 !feature_engineering.py
 !inference_service/
 !faculty_allocation/
+!ruff.toml
+!deployment/
+deployment/*
+!deployment/smoke/
 inference_service/**/__pycache__
 faculty_allocation/**/__pycache__

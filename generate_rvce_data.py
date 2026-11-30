@@ -2,7 +2,7 @@
 ================================================================================
 RV College of Engineering (RVCE) — 8th Mile Festival Dataset Generator
 ================================================================================
-Faithfully grounded in the official RVCE 8th Mile Festival Timetable:
+Synthetic data, grounded in the official RVCE 8th Mile Festival Timetable:
   • Real Venues: Main Stage, IEM Auditorium, Civil Sem. Hall, ECE Sem.-Hall,
                  ISE Sem. Hall, ET Sem. Hall, MCA & BT Sem. Hall, Chem Sem. Hall,
                  ME Sem. Hall, DTL Huddle, Video Room, Memorial Lane,
@@ -30,7 +30,9 @@ from datetime import datetime, timedelta
 
 np.random.seed(42)
 
-TOTAL_ROWS = 1500
+ROWS_PER_EDITION = 300                      # three yearly editions -> 900 booking requests, about 75,000 registrations
+EDITIONS = {year: datetime(year, 6, first) for year, first in ((2024, 13), (2025, 12), (2026, 11))}   # first fest day
+PREPARATION_DAYS = 10                       # prelims, rehearsals and workshops are booked in the days before the fest
 
 # ------------------------------------------------------------------------------
 # 1. RVCE VENUES & CAPACITY SPECIFICATIONS
@@ -160,184 +162,68 @@ occupied_intervals = {}
 records = []
 
 # ------------------------------------------------------------------------------
-# 4. INSERT OFFICIAL TIMELINE RECORDS (Day 1: 06/15/2023, Day 2: 06/16/2023, Day 3: 06/17/2023)
+# 4. BOOKING REQUESTS: per edition, each official event once on its fest day, then smaller prelim / rehearsal bookings
 # ------------------------------------------------------------------------------
-official_festival_days = {
-    1: datetime(2023, 6, 15),
-    2: datetime(2023, 6, 16),
-    3: datetime(2023, 6, 17)
-}
+SMALL_VENUES = [v for v in VENUES if v["capacity"] <= 400]
+small_weights = np.array([v["weight"] for v in SMALL_VENUES]) / sum(v["weight"] for v in SMALL_VENUES)
+CATEGORY_BASE = {"cultural": 24000, "technical": 18000, "sports": 15000, "academic": 11000, "fun_club": 7000}
+TYPE_MULTIPLIER = {"Normal": 1.0, "Important": 1.5, "Very important": 2.2}
+DESIGNATION_BONUS = {"Professor": 7000, "Associate Professor": 4000, "Assistant Professor": 1500}
+POPULARITY = {2024: 0.92, 2025: 1.0, 2026: 1.08}          # the fest grows a little every year
 
-sno = 1
-for ev_item in EVENTS_CATALOG:
-    day_num = ev_item.get("def_day", 1)
-    req_date = official_festival_days[day_num]
-    lead_days = np.random.randint(5, 20)
-    submitted_date = req_date - timedelta(days=lead_days)
-    time_slot = ev_item.get("def_time", "10:00am")
-    dur_str = "120min" if ev_item["type"] == "Very important" else "90min"
-    dur_min = int(dur_str.replace("min", ""))
 
-    v_name = ev_item["pref_venue"]
-    chosen_venue = venue_lookup.get(v_name, venue_lookup["Main Stage"])
-    fac = FACULTY_LIST[np.random.choice(len(FACULTY_LIST))]
-
-    cap = chosen_venue["capacity"]
-    base_t = ev_item["base_turnout"]
-    registers = int(np.clip(base_t + np.random.normal(0, 15), 20, cap))
-
-    t_start = parse_time_min(time_slot)
-    t_end = t_start + dur_min
-    room_date_key = (chosen_venue["room_no"], req_date.strftime("%m/%d/%Y"))
-
-    has_clash = any(t_start < e and s < t_end for (s, e) in occupied_intervals.get(room_date_key, []))
-
-    accept_reject = "Reject" if (registers > cap or has_clash) else "Accept"
-    room_avail = "Not Available" if has_clash else "Available"
-    reject_reason = "Room conflict" if has_clash else ("Capacity exceeded" if registers > cap else "")
-
-    if accept_reject == "Accept":
-        occupied_intervals.setdefault(room_date_key, []).append((t_start, t_end))
-
-    cat_base = {"cultural": 24000, "technical": 18000, "sports": 15000, "academic": 11000, "fun_club": 7000}[ev_item["cat"]]
-    type_mult = {"Normal": 1.0, "Important": 1.5, "Very important": 2.2}[ev_item["type"]]
-    desig_bonus = {"Professor": 7000, "Associate Professor": 4000, "Assistant Professor": 1500}[fac["desig"]]
-    total_budget = int(np.round((cat_base * type_mult + cap * 130 + registers * 190 + (dur_min / 60) * 4000 + desig_bonus) / 100) * 100)
-
+def book(event, venue, req_date, lead_days, time_slot, duration, kind, registers):
+    """One request, decided first come first served: room clash, then capacity, then rare policy refusals."""
+    faculty = FACULTY_LIST[np.random.choice(len(FACULTY_LIST))]
+    capacity = venue["capacity"]
+    minutes = int(duration.replace("min", ""))
+    start = parse_time_min(time_slot)
+    key = (venue["room_no"], req_date.strftime("%m/%d/%Y"))
+    clash = any(start < end and begin < start + minutes for begin, end in occupied_intervals.get(key, []))
+    reason = ("Room conflict" if clash else "Capacity exceeded" if registers > capacity
+              else "Policy/other" if np.random.rand() < 0.02 else "")
+    if not reason:
+        occupied_intervals.setdefault(key, []).append((start, start + minutes))
+    rush = 4500 if lead_days < 4 else (-2000 if lead_days >= 14 else 0)
+    budget = (CATEGORY_BASE[event["cat"]] * TYPE_MULTIPLIER[kind] + capacity * 130 + registers * 190 + minutes / 60 * 4000
+              + DESIGNATION_BONUS[faculty["desig"]] + rush + np.random.normal(0, 2800))
     records.append({
-        "SNO": sno,
-        "Event": ev_item["event"],
-        "Event_Category": ev_item["cat"],
-        "Faculty_id": fac["id"],
-        "Faculty_name": fac["name"],
-        "Faculty_Designation": fac["desig"],
-        "Registers": registers,
-        "Type": ev_item["type"],
-        "Request for Booking": 1,
-        "Request for Cancelling": 0,
-        "Requested Room No": chosen_venue["room_no"],
-        "Requested Venue": chosen_venue["name"],
-        "Room_Capacity": cap,
+        "SNO": len(records) + 1, "Event": event["event"], "Event_Category": event["cat"],
+        "Faculty_id": faculty["id"], "Faculty_name": faculty["name"], "Faculty_Designation": faculty["desig"],
+        "Registers": registers, "Type": kind, "Request for Booking": 1, "Request for Cancelling": 0,
+        "Requested Room No": venue["room_no"], "Requested Venue": venue["name"], "Room_Capacity": capacity,
         "Request Date": req_date.strftime("%m/%d/%Y"),
-        "Request Submitted On": submitted_date.strftime("%m/%d/%Y"),
-        "Requested Time": time_slot,
-        "Duration": dur_str,
-        "Room Available/Not Available": room_avail,
-        "Accept/Reject": accept_reject,
-        "Reject_Reason": reject_reason,
-        "Budget": total_budget
+        "Request Submitted On": (req_date - timedelta(days=lead_days)).strftime("%m/%d/%Y"),
+        "Requested Time": time_slot, "Duration": duration,
+        "Room Available/Not Available": "Not Available" if clash else "Available",
+        "Accept/Reject": "Reject" if reason else "Accept", "Reject_Reason": reason,
+        "Budget": int(round(max(budget, 6000) / 100) * 100),
     })
-    sno += 1
 
-# ------------------------------------------------------------------------------
-# 5. GENERATE COMPREHENSIVE SEMESTER & FESTIVAL WORKSHOP RUNS UP TO 1,500 ROWS
-# ------------------------------------------------------------------------------
-while sno <= TOTAL_ROWS:
-    ev_item = EVENTS_CATALOG[np.random.choice(len(EVENTS_CATALOG))]
-    
-    if np.random.rand() < 0.70 and ev_item["pref_venue"] in venue_lookup:
-        chosen_venue = venue_lookup[ev_item["pref_venue"]]
-    else:
-        chosen_venue = venue_lookup[np.random.choice(venue_names, p=venue_weights)]
-        
-    fac = FACULTY_LIST[np.random.choice(len(FACULTY_LIST))]
-    
-    month_choice = np.random.choice([6, 9, 10, 11, 12], p=[0.20, 0.20, 0.22, 0.22, 0.16])
-    if month_choice == 6:
-        day = np.random.choice([14, 15, 16, 17, 18, 19])
-        year = 2023
-    else:
-        day = np.random.randint(1, 28)
-        year = 2025
-        
-    req_date = datetime(year, month_choice, day)
-    lead_days = int(np.random.exponential(scale=6)) + 2
-    lead_days = min(max(lead_days, 1), 30)
-    submitted_date = req_date - timedelta(days=lead_days)
-    
-    time_slot = np.random.choice(TIME_SLOTS)
-    dur_str = np.random.choice(DURATIONS, p=DURATION_WEIGHTS)
-    dur_min = int(dur_str.replace("min", ""))
-    
-    cap = chosen_venue["capacity"]
-    base_t = ev_item["base_turnout"]
-    
-    # 4% controlled overcapacity rate for policy checks
-    if np.random.rand() < 0.045:
-        registers = int(cap * np.random.uniform(1.08, 1.35))
-    else:
-        fill_target = np.random.uniform(0.40, 0.95)
-        registers = int(np.clip(cap * fill_target + np.random.normal(0, 8), 15, cap))
-        
-    t_start = parse_time_min(time_slot)
-    t_end = t_start + dur_min
-    room_date_key = (chosen_venue["room_no"], req_date.strftime("%m/%d/%Y"))
-    
-    has_clash = any(t_start < e and s < t_end for (s, e) in occupied_intervals.get(room_date_key, []))
-    cap_exceeded = registers > cap
-    
-    if has_clash:
-        accept_reject = "Reject"
-        reject_reason = "Room conflict"
-        room_avail = "Not Available"
-    elif cap_exceeded:
-        accept_reject = "Reject"
-        reject_reason = "Capacity exceeded"
-        room_avail = "Available"
-    elif np.random.rand() < 0.015:
-        accept_reject = "Reject"
-        reject_reason = "Policy/other"
-        room_avail = "Available"
-    else:
-        accept_reject = "Accept"
-        reject_reason = ""
-        room_avail = "Available"
-        occupied_intervals.setdefault(room_date_key, []).append((t_start, t_end))
-        
-    cat_base = {
-        "cultural": 24000,
-        "technical": 18000,
-        "sports": 15000,
-        "academic": 11000,
-        "fun_club": 7000
-    }[ev_item["cat"]]
-    
-    type_mult = {"Normal": 1.0, "Important": 1.5, "Very important": 2.2}[ev_item["type"]]
-    desig_bonus = {"Professor": 7000, "Associate Professor": 4000, "Assistant Professor": 1500}[fac["desig"]]
-    rush_mod = 4500 if lead_days < 4 else (-2000 if lead_days >= 14 else 0)
-    
-    venue_scale_cost = cap * 130
-    turnout_cost = registers * 190
-    duration_cost = (dur_min / 60.0) * 4000
-    noise_budget = np.random.normal(0, 2800)
-    
-    total_budget = (cat_base * type_mult) + venue_scale_cost + turnout_cost + duration_cost + desig_bonus + rush_mod + noise_budget
-    total_budget = int(np.round(np.maximum(total_budget, 6000) / 100) * 100)
-    
-    records.append({
-        "SNO": sno,
-        "Event": ev_item["event"],
-        "Event_Category": ev_item["cat"],
-        "Faculty_id": fac["id"],
-        "Faculty_name": fac["name"],
-        "Faculty_Designation": fac["desig"],
-        "Registers": registers,
-        "Type": ev_item["type"],
-        "Request for Booking": 1,
-        "Request for Cancelling": 0,
-        "Requested Room No": chosen_venue["room_no"],
-        "Requested Venue": chosen_venue["name"],
-        "Room_Capacity": cap,
-        "Request Date": req_date.strftime("%m/%d/%Y"),
-        "Request Submitted On": submitted_date.strftime("%m/%d/%Y"),
-        "Requested Time": time_slot,
-        "Duration": dur_str,
-        "Room Available/Not Available": room_avail,
-        "Accept/Reject": accept_reject,
-        "Reject_Reason": reject_reason,
-        "Budget": total_budget
-    })
-    sno += 1
+
+for year, first_day in EDITIONS.items():
+    for event in EVENTS_CATALOG:                            # the official timetable
+        venue = venue_lookup.get(event["pref_venue"], venue_lookup["Main Stage"])
+        turnout = event["base_turnout"] * POPULARITY[year] * np.random.normal(0.97, 0.07)
+        book(event, venue, first_day + timedelta(days=event.get("def_day", 1) - 1), int(np.random.randint(8, 25)),
+             event.get("def_time", "10:00am"), "120min" if event["type"] == "Very important" else "90min", event["type"],
+             int(np.clip(turnout, 20, venue["capacity"])))
+    for _ in range(ROWS_PER_EDITION - len(EVENTS_CATALOG)):  # prelims, rehearsals, workshops
+        event = EVENTS_CATALOG[np.random.choice(len(EVENTS_CATALOG))]
+        preferred = venue_lookup.get(event["pref_venue"])
+        if preferred in SMALL_VENUES and np.random.rand() < 0.65:
+            venue = preferred
+        else:
+            venue = SMALL_VENUES[np.random.choice(len(SMALL_VENUES), p=small_weights)]
+        req_date = first_day + timedelta(days=int(np.random.randint(-PREPARATION_DAYS, 3)))
+        kind = str(np.random.choice(["Normal", "Important", "Very important"], p=[0.65, 0.30, 0.05]))
+        if np.random.rand() < 0.04:                          # more sign-ups than seats
+            registers = int(venue["capacity"] * np.random.uniform(1.05, 1.25))
+        else:
+            interest = min(event["base_turnout"], 400) * POPULARITY[year]
+            registers = int(np.clip(interest * np.random.uniform(0.06, 0.20) + np.random.normal(0, 4), 8, venue["capacity"]))
+        book(event, venue, req_date, int(min(np.random.exponential(scale=6) + 2, 30)),
+             str(np.random.choice(TIME_SLOTS)), str(np.random.choice(DURATIONS, p=DURATION_WEIGHTS)), kind, registers)
 
 df_rvce = pd.DataFrame(records)
 

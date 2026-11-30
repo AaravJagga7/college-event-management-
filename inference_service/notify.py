@@ -9,6 +9,7 @@ instead of the real faculty address (recommended until the workflow is approved)
 
 import os
 import smtplib
+import ssl
 from datetime import datetime, timezone
 from email.message import EmailMessage
 from typing import Any, Dict, Optional
@@ -32,7 +33,7 @@ def dispatch(store, limit: int = 50, cfg: Optional[Dict[str, Any]] = None, smtp_
     queued = store.notifications("queued", limit)
     with smtp_factory(cfg["host"], cfg["port"], timeout=20) as smtp:
         if cfg.get("user"):
-            smtp.starttls()
+            smtp.starttls(context=ssl.create_default_context())   # check the server's certificate
             smtp.login(cfg["user"], cfg["password"])
         for n in queued:
             msg = EmailMessage()

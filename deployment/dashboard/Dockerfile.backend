@@ -1,0 +1,43 @@
+# Stages: base -> lint (ruff) -> smoke (start the app and test it) -> final.
+# The final image copies a marker from lint and smoke, so it cannot be built if either fails.
+FROM python:3.9-slim AS base
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+COPY deployment/dashboard/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir --root-user-action=ignore --default-timeout=180 --retries 10 -r /tmp/requirements.txt
+# Code and configuration only. Data, models and reports are mounted at run time, so no personal data is in the image.
+COPY app app
+COPY faculty_allocation faculty_allocation
+COPY inference_service inference_service
+COPY mlops_clearml mlops_clearml
+COPY mlops_lifecycle mlops_lifecycle
+COPY release_pipeline release_pipeline
+COPY configs configs
+COPY lakefs_versioning.py feature_engineering.py ./
+
+FROM base AS lint
+RUN pip install --no-cache-dir --root-user-action=ignore --default-timeout=180 --retries 10 ruff==0.8.4
+COPY ruff.toml .
+COPY deployment/smoke deployment/smoke
+RUN ruff check . && echo ok > /tmp/lint.ok
+
+FROM base AS smoke
+# models and synthetic booking data are used for this test only; they are not part of the final image
+COPY reports/models/reg_random_forest.joblib reports/models/cls_random_forest.joblib reports/models/champion_budget_model.joblib reports/models/
+COPY reports/champion_metrics.json reports/
+COPY features_ready.csv rvce_8th_mile_data.csv config.yaml ./
+COPY deployment/smoke/smoke_test.py /tmp/smoke_test.py
+RUN KUBEFLOW_REGISTRY_FILE=/tmp/registry.json PREDICTION_LOG_DIR=/tmp/logs DASHBOARD_STATE_DIR=/tmp/state \
+    LAKEFS_LEDGER_DIR=/tmp/ledger LAKEFS_ENDPOINT=http://127.0.0.1:9/api/v1 \
+    python /tmp/smoke_test.py dashboard --serve app.main:app && echo ok > /tmp/smoke.ok
+
+FROM base AS final
+COPY --from=lint /tmp/lint.ok /tmp/lint.ok
+COPY --from=smoke /tmp/smoke.ok /tmp/smoke.ok
+COPY deployment/smoke/smoke_test.py /app/smoke_test.py
+RUN useradd --uid 10001 --no-create-home appuser
+USER appuser
+EXPOSE 8000
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

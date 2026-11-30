@@ -1,0 +1,44 @@
+# Dashboard as two containers: nginx frontend -> FastAPI backend. Local only: http://127.0.0.1:8040
+#   docker compose -f deployment/dashboard/docker-compose.yml up -d --build
+name: rvce-dashboard
+services:
+  backend:
+    build: {context: ../.., dockerfile: deployment/dashboard/Dockerfile.backend}
+    image: rvce-dashboard-backend:local
+    container_name: rvce-dashboard-backend
+    restart: unless-stopped
+    environment:
+      TRUSTED_LOCAL_CLIENTS: "172.31.250.10"      # the frontend container
+      DEPLOYMENT_CONTROLS: "off"                  # the container has no access to Docker
+      DAGSTER_GRAPHQL_URL: http://host.docker.internal:3001/graphql
+      LAKEFS_ENDPOINT: http://host.docker.internal:8020/api/v1
+      KUBEFLOW_REGISTRY_FILE: /tmp/kubeflow_model_registry.json
+      PREDICTION_LOG_DIR: /app/reports/prediction_logs
+      DASHBOARD_STATE_DIR: /app/reports/dashboard_state
+      AUDIT_LOG_PATH: /app/reports/dashboard_state/audit_log.jsonl
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ../../reports:/app/reports:ro
+      - ../../reports/prediction_logs:/app/reports/prediction_logs
+      - ../../reports/dashboard_state:/app/reports/dashboard_state
+      - ../../data:/app/data:ro
+      - ../../features_ready.csv:/app/features_ready.csv:ro
+      - ../../rvce_8th_mile_data.csv:/app/rvce_8th_mile_data.csv:ro
+      - ../../generate_rvce_data.py:/app/generate_rvce_data.py:ro
+      - ../../config.yaml:/app/config.yaml:ro
+      - ../../.lakefs:/app/.lakefs:ro
+    networks: [dashboard]
+  frontend:
+    build: {context: ../.., dockerfile: deployment/dashboard/Dockerfile.frontend}
+    image: rvce-dashboard-frontend:local
+    container_name: rvce-dashboard-frontend
+    restart: unless-stopped
+    ports: ["127.0.0.1:8040:80"]
+    depends_on:
+      backend: {condition: service_healthy}
+    networks:
+      dashboard: {ipv4_address: 172.31.250.10}
+networks:
+  dashboard:
+    ipam:
+      config: [{subnet: 172.31.250.0/24}]

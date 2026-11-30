@@ -103,6 +103,14 @@ def run(db_path: str, tag: str = "reference-v1", use_clearml: bool = True) -> di
         task.upload_artifact("drift_status.json", os.path.join(OUT, "drift_status.json"))
         for fname in os.listdir(os.path.join(OUT, "evidently")):
             task.upload_artifact(f"evidently/{fname}", os.path.join(OUT, "evidently", fname))
+        for img_name in ("data_drift.png", "model_drift.png"):
+            img_path = os.path.join(PROJECT_ROOT, "all_images", img_name)
+            if os.path.isfile(img_path):
+                task.upload_artifact(f"drift_images/{img_name}", img_path)
+                task.get_logger().report_image("drift", img_name.replace(".png", ""), iteration=0, local_path=img_path)
+        other_csv = os.path.join(PROJECT_ROOT, "other_semester_event_data.csv")
+        if os.path.isfile(other_csv):
+            task.upload_artifact("other_semester_event_data.csv", other_csv)
         task.close()
     return status
 

@@ -13,6 +13,8 @@ import time
 import pandas as pd
 from typing import Dict, Any, List
 
+from app import live_activity, live_drift, live_models
+from app.config import settings
 from app.registry import registry
 from app.request_context import current_request_id, current_endpoint
 from mlops_lifecycle.prediction_logger import prediction_logger
@@ -28,6 +30,10 @@ from app.schemas import (
 )
 
 logger = logging.getLogger("uvicorn.error")
+
+# inputs of a typed booking that the Live tab compares with past bookings
+BOOKING_INPUTS = {"duration_min": "duration (minutes)", "lead_days": "days of notice", "room_capacity": "venue seats",
+                  "earlier_clash_count": "overlapping requests", "fill_ratio": "forecast venue fill"}
 
 
 class EventInferenceService:
@@ -134,7 +140,7 @@ class EventInferenceService:
     def predict_attendance(self, features_dict: Dict[str, Any]) -> AttendancePredictionResponse:
         """Predicts expected attendee registrations using Champion Regressor."""
         started = time.perf_counter()
-        model = self.registry.load_model("attendance")
+        model = live_models.model_for("attendance", self.registry)
         meta = self.registry.get_metadata("attendance")
         feature_cols = meta["features"]
 
@@ -161,7 +167,7 @@ class EventInferenceService:
     def predict_approval(self, features_dict: Dict[str, Any]) -> ApprovalPredictionResponse:
         """Evaluates booking approval decision and clash/capacity risk factors."""
         started = time.perf_counter()
-        model = self.registry.load_model("approval")
+        model = live_models.model_for("approval", self.registry)
         meta = self.registry.get_metadata("approval")
         feature_cols = meta["features"]
 
@@ -219,7 +225,7 @@ class EventInferenceService:
     def predict_budget(self, features_dict: Dict[str, Any]) -> BudgetPredictionResponse:
         """Forecasts required event operational budget in INR (₹)."""
         started = time.perf_counter()
-        model = self.registry.load_model("budget")
+        model = live_models.model_for("budget", self.registry)
         meta = self.registry.get_metadata("budget")
         feature_cols = meta["features"]
 
@@ -252,6 +258,7 @@ class EventInferenceService:
           5. Synthesizes proactive recommendations
         """
         raw_features = self.proposal_to_feature_dict(proposal)
+        live_models.start_request()              # one blue / green slot answers the whole booking
 
         # 1. Attendance Forecast
         attendance_resp = self.predict_attendance(raw_features)
@@ -260,6 +267,8 @@ class EventInferenceService:
         # 2. Fill Ratio Computation
         fill_ratio = round(predicted_turnout / float(proposal.room_capacity), 3)
         raw_features["fill_ratio"] = fill_ratio
+
+        live_drift.observe(raw_features)
 
         # 3. Approval Classification
         approval_resp = self.predict_approval(raw_features)
@@ -298,6 +307,12 @@ class EventInferenceService:
             recs.append("ADVISORY: Event falls during examination season; student turnout may experience downward variance.")
         if not recs:
             recs.append("All operational checks passed. Safe to confirm reservation and disburse budget.")
+
+        live_activity.record(
+            "booking", f"{proposal.category.value.replace('_', ' ')} event in room {proposal.room_no}",
+            f"{'clash, ' if approval_resp.is_clash_detected else ''}approval {approval_resp.approval_probability:.0%}, "
+            f"{predicted_turnout:.0f} expected, budget ₹{budget_resp.estimated_budget_inr:,.0f}",
+            live_activity.compare(raw_features, settings.feature_store_path, BOOKING_INPUTS))
 
         return ComprehensiveEventDecisionResponse(
             event_summary={

@@ -206,12 +206,17 @@ def get_drift_performance_trends(task: str = "approval", limit: int = 50, client
     return {"task": task, "points": points, "thresholds": thresholds, "source": source}
 
 
+TRAINING_JOBS = {"approval_retraining_job": "manual",                      # job -> trigger shown when no sensor reason
+                 "rvce_event_intelligence_dagster_pipeline": "full pipeline"}
+
+
 def get_retraining_history(limit: int = 20, client: Any = None) -> Dict[str, Any]:
     try:
         client = client or get_dagster_client()
-        runs = client.runs(tags={"retrain/trigger": "sensor"}, limit=limit)
+        # every real training run, manual or sensor-triggered (monitoring and release runs are left out)
+        runs = [r for r in client.runs(limit=200) if r["jobName"] in TRAINING_JOBS][:limit]
         items = [{"run_id": r["runId"], "job": r["jobName"], "status": r["status"], "started_at": r.get("startTime"),
-                  "ended_at": r.get("endTime"), "reasons": r["tags"].get("retrain/reasons", "").split(","),
+                  "ended_at": r.get("endTime"), "reasons": r["tags"].get("retrain/reasons", TRAINING_JOBS[r["jobName"]]).split(","),
                   "run_key": r["tags"].get("retrain/run_key")} for r in runs]
         source = "dagster-graphql"
     except Exception as exc:

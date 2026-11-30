@@ -619,10 +619,58 @@ def kubeflow_model_registry(context: AssetExecutionContext, lakefs: LakeFSResour
 
 
 # ==============================================================================
-# 10. LAKEFS ATOMIC PIPELINE COMMIT ASSET
+# 10. DRIFT & VISUALIZATION ARTIFACTS ASSET
 # ==============================================================================
 @asset(
-    deps=[lakefs_model_registry, kubeflow_model_registry, evidently_drift_report],
+    deps=[evidently_drift_report, model_quality_gate],
+    group_name="model_monitoring",
+    description="Generates and catalogs data drift, model drift, and evaluation visual artifacts in Dagster."
+)
+def drift_visualization_artifacts(context: AssetExecutionContext) -> MaterializeResult:
+    """Ensures drift visual artifacts exist and logs them as structured Dagster asset metadata."""
+    data_drift_img = os.path.join("all_images", "data_drift.png")
+    model_drift_img = os.path.join("all_images", "model_drift.png")
+    other_csv = "other_semester_event_data.csv"
+
+    if not (os.path.isfile(data_drift_img) and os.path.isfile(model_drift_img) and os.path.isfile(other_csv)):
+        from generate_drift_images import main as generate_drift_main
+        generate_drift_main()
+
+    artifacts = {
+        "data_drift_image": data_drift_img,
+        "model_drift_image": model_drift_img,
+        "data_drift_report_copy": os.path.join(REPORTS_DIR, "data_drift.png"),
+        "model_drift_report_copy": os.path.join(REPORTS_DIR, "model_drift.png"),
+        "evidently_html": os.path.join(REPORTS_DIR, "evidently_drift_report.html"),
+        "evidently_json": os.path.join(REPORTS_DIR, "evidently_drift_report.json"),
+        "comparison_dataset": other_csv,
+    }
+
+    rows = []
+    for name, path in artifacts.items():
+        size_kb = round(os.path.getsize(path) / 1024, 2) if os.path.isfile(path) else 0.0
+        rows.append(f"| `{name}` | `{path}` | {size_kb:.2f} KB |")
+    md_table = "| Artifact | Path | Size |\n|---|---|---|\n" + "\n".join(rows)
+
+    context.log.info(f"Cataloged {len(artifacts)} monitoring & drift artifacts in Dagster.")
+
+    return MaterializeResult(
+        metadata={
+            "data_drift_image": MetadataValue.path(os.path.abspath(data_drift_img)),
+            "model_drift_image": MetadataValue.path(os.path.abspath(model_drift_img)),
+            "evidently_html_report": MetadataValue.path(os.path.abspath(artifacts["evidently_html"])),
+            "comparison_dataset": MetadataValue.path(os.path.abspath(other_csv)),
+            "artifact_catalog": MetadataValue.md(md_table),
+            "artifact_count": MetadataValue.int(len(artifacts)),
+        }
+    )
+
+
+# ==============================================================================
+# 11. LAKEFS ATOMIC PIPELINE COMMIT ASSET
+# ==============================================================================
+@asset(
+    deps=[lakefs_model_registry, kubeflow_model_registry, drift_visualization_artifacts],
     group_name="data_versioning",
     description="Creates an atomic lakeFS commit linking code, datasets, feature store, and model weights."
 )

@@ -11,3 +11,7 @@ mlflow.db
 .DS_Store
 *.log
 
+# teacher roster and profiles: never upload
+data/faculty/
+
+.env.notify

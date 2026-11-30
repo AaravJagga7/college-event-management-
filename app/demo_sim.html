@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RVCE MLOps Simulator (simulated data)</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --ink:#0f172a; --mute:#64748b; --line:#e2e8f0; --teal:#0f766e; --blue:#2563eb; --green:#16a34a; --red:#be123c; --amber:#b45309; }
+  * { box-sizing:border-box; margin:0; }
+  body { font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:linear-gradient(180deg,#ecfdf9,#f1f5f9 280px); }
+  .banner { position:sticky; top:0; z-index:5; background:#fbbf24; color:#451a03; font-weight:800; text-align:center; padding:8px 12px; }
+  main { max-width:1280px; margin:0 auto; padding:18px 16px 40px; display:flex; flex-direction:column; gap:16px; }
+  h1 { font-size:22px; } h2 { font-size:16px; margin-bottom:8px; } .sub { color:var(--mute); font-size:13px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .grid { display:grid; gap:16px; } .g2 { grid-template-columns:repeat(2,minmax(0,1fr)); } .g4 { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  @media (max-width:880px) { .g2,.g4 { grid-template-columns:1fr; } }
+  .kpi span { color:var(--mute); font-size:12px; } .kpi strong { display:block; font-size:26px; font-variant-numeric:tabular-nums; } .kpi small { font-size:12px; }
+  button { font:inherit; font-weight:700; border:0; border-radius:9px; padding:10px 14px; background:var(--teal); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:not-allowed; } button.alt { background:#334155; } button.warn { background:var(--amber); } button.danger { background:var(--red); } button.small { padding:4px 9px; font-size:12px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  select,input { font:inherit; border:1px solid #cbd5e1; border-radius:9px; padding:9px 10px; background:#fff; width:100%; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:700; color:#475569; }
+  .chart { position:relative; height:230px; }
+  .slot { border:2px dashed; border-radius:12px; padding:12px; opacity:.75; } .slot.live { border-style:solid; opacity:1; box-shadow:0 2px 12px rgba(15,23,42,.12); }
+  .blue { border-color:#60a5fa; background:#eff6ff; color:#1d4ed8; } .green { border-color:#4ade80; background:#f0fdf4; color:#15803d; }
+  .meter { height:12px; border-radius:99px; background:#e2e8f0; overflow:hidden; display:flex; } .meter i { display:block; height:100%; transition:width .6s; }
+  table { width:100%; border-collapse:collapse; font-size:13px; } th,td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); } th { color:var(--mute); font-size:12px; }
+  .bar { height:8px; border-radius:99px; background:#e2e8f0; min-width:90px; overflow:hidden; } .bar i { display:block; height:100%; background:var(--teal); }
+  pre { background:#0f172a; color:#e2e8f0; border-radius:10px; padding:10px; font-size:12px; max-height:180px; overflow:auto; white-space:pre-wrap; }
+  .pill { font-size:11px; font-weight:800; border-radius:99px; padding:2px 8px; } .ok { background:#d1fae5; color:#065f46; } .watch { background:#fef3c7; color:#92400e; } .bad { background:#fecdd3; color:#9f1239; }
+</style>
+</head>
+<body>
+<div class="banner">SIMULATED DEMO · every number, record and teacher on this page is randomly generated · not model results</div>
+<main>
+  <div class="row" style="justify-content:space-between">
+    <div><h1>MLOps control room <span class="pill watch">SIMULATOR</span></h1><p class="sub">Shows how drift, retraining, blue-green release and duty allotment would work.</p></div>
+    <div class="row"><a href="/ui" class="sub">Real project dashboard →</a><button class="alt" onclick="resetAll()">Reset simulator</button></div>
+  </div>
+
+  <div class="grid g4" id="kpis"></div>
+
+  <div class="card">
+    <h2>1. Change the data</h2>
+    <div class="row">
+      <button onclick="changeData('normal')">New normal batch</button>
+      <button class="warn" onclick="changeData('rush')">Inject festival rush</button>
+      <button class="warn" onclick="changeData('costs')">Inject cost rise</button>
+      <button class="danger" onclick="changeData('chaos')">Inject major shift</button>
+      <span class="sub" id="dataState"></span>
+    </div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card"><h2>Data drift (live)</h2><div class="chart"><canvas id="driftChart"></canvas></div></div>
+    <div class="card"><h2>Model quality (live)</h2><div class="chart"><canvas id="modelChart"></canvas></div></div>
+    <div class="card"><h2>Drift by input</h2><div class="chart"><canvas id="featureChart"></canvas></div></div>
+    <div class="card"><h2>Requests per second (live)</h2><div class="chart"><canvas id="trafficChart"></canvas></div></div>
+  </div>
+
+  <div class="card">
+    <h2>2. Change the model with blue-green deployment</h2>
+    <div class="grid g2"><div id="slotBlue"></div><div id="slotGreen"></div></div>
+    <div style="margin:12px 0"><div class="sub" id="trafficText"></div><div class="meter"><i id="meterBlue" style="background:var(--blue)"></i><i id="meterGreen" style="background:var(--green)"></i></div></div>
+    <div class="row">
+      <button id="deployBtn" onclick="deploy()">Retrain and deploy new model</button>
+      <button id="rollbackBtn" class="danger" onclick="rollback()">Roll back</button>
+    </div>
+    <pre id="log" style="margin-top:12px"></pre>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h2>3. Allot teacher duty</h2>
+      <p class="sub" style="margin-bottom:8px">Suggestions are <strong>random</strong>; no model predicts a teacher here.</p>
+      <div class="grid g2">
+        <label>Department<select id="dept"></select></label>
+        <label>Duty<select id="duty"><option>Event coordinator</option><option>Venue in-charge</option><option>Judge</option><option>Registration desk</option><option>Discipline duty</option></select></label>
+        <label>Event<input id="event" value="Tech Symposium"></label>
+        <label>Date<input id="date" type="date"></label>
+        <label>Slot<select id="slot"><option>9:00 – 12:00</option><option>12:00 – 3:00</option><option>3:00 – 6:00</option></select></label>
+        <label>&nbsp;<button onclick="suggest()">Suggest teachers</button></label>
+      </div>
+      <div id="suggestions" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>Duty roster</h2>
+      <div id="featureCard"></div>
+      <div style="max-height:330px;overflow:auto"><table><thead><tr><th>Teacher</th><th>Duty</th><th>Event</th><th>When</th><th></th></tr></thead><tbody id="roster"></tbody></table></div>
+    </div>
+  </div>
+</main>
+<script>
+const DEPTS = {"Computer Science & Engineering":"CSE","Information Science & Engineering":"ISE","Electronics & Communication Engineering":"ECE","Mechanical Engineering":"ME","Civil Engineering":"CV","Biotechnology":"BT","Chemical Engineering":"CH","Aerospace Engineering":"AE"};
+const INPUTS = ["lead days","duration","room capacity","clash count","category mix","fill ratio"];
+const STORE = "rvce-sim-v1", N = 40;
+const rnd = (a, b) => a + Math.random() * (b - a), pick = (l) => l[Math.floor(Math.random() * l.length)];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), $ = (id) => document.getElementById(id);
+const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function fresh() {
+  return {rows: 900, drift: INPUTS.map(() => rnd(.02, .06)), live: "blue", traffic: {blue: 100, green: 0}, roster: [], log: ["Simulator started."], batch: "normal",
+    slots: {blue: {version: 1, accuracy: rnd(.945, .962), mae: rnd(14, 18), stale: 0}, green: null}, previous: null, busy: false,
+    history: {drift: [], accuracy: [], mae: [], rps: []}};
+}
+let S;
+try { S = JSON.parse(localStorage.getItem(STORE)) || fresh(); } catch (e) { S = fresh(); }
+S.busy = false;
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} };
+const say = (t) => { S.log.unshift(new Date().toLocaleTimeString() + "  " + t); S.log = S.log.slice(0, 60); };
+const driftScore = () => Math.max(...S.drift);
+const penalty = () => Math.max(0, driftScore() - .1);
+const liveQuality = () => { const m = S.slots[S.live];
+  return {accuracy: clamp(m.accuracy - penalty() * .32 + rnd(-.004, .004), .55, .99), mae: Math.max(8, m.mae * (1 + penalty() * 2.4) + rnd(-.6, .6))}; };
+
+function changeData(kind) {
+  const add = {normal: [0, 0, 0, 0, 0, 0], rush: [.05, .06, .04, .22, .12, .38], costs: [.02, .03, .3, .02, .05, .06], chaos: [.42, .35, .28, .5, .31, .46]}[kind];
+  S.drift = INPUTS.map((_, i) => kind === "normal" ? rnd(.02, .06) : clamp(rnd(.02, .06) + add[i] * rnd(.85, 1.15), 0, .8));
+  S.rows += Math.round(rnd(60, 180)); S.batch = kind;
+  say(`New data batch: ${kind}. Highest drift ${driftScore().toFixed(2)}${driftScore() > .25 ? " — retraining recommended" : ""}.`);
+  tick();
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function deploy() {
+  if (S.busy) return; S.busy = true;
+  const old = S.live, next = old === "blue" ? "green" : "blue", version = Math.max(...["blue", "green"].map((s) => S.slots[s] ? S.slots[s].version : 0)) + 1;
+  say(`Training version ${version} on ${S.rows} rows…`); render(); await wait(1600);
+  S.slots[next] = {version, accuracy: rnd(.952, .978), mae: rnd(11, 16), stale: 0};
+  say(`Version ${version} placed on ${next}. Smoke tests passed.`); render(); await wait(1200);
+  for (const share of [10, 50, 100]) {
+    S.traffic = {[next]: share, [old]: 100 - share}; say(`${share}% of traffic → ${next}. Errors 0.0%, latency ${Math.round(rnd(18, 29))} ms.`); render(); await wait(1700);
+  }
+  S.previous = old; S.live = next; S.drift = INPUTS.map(() => rnd(.02, .055)); S.batch = "absorbed by new model";
+  say(`${next} is live with version ${version}. ${old} kept for rollback.`); S.busy = false; tick();
+}
+async function rollback() {
+  if (S.busy || !S.previous) return; S.busy = true;
+  const from = S.live, to = S.previous; say(`Rolling back ${from} → ${to}…`); render(); await wait(900);
+  S.live = to; S.previous = from; S.traffic = {[to]: 100, [from]: 0}; S.busy = false; say(`${to} is live again (version ${S.slots[to].version}).`); tick();
+}
+
+let people = [];
+function suggest() {
+  const dept = $("dept").value, code = DEPTS[dept], when = `${$("date").value} ${$("slot").value}`;
+  const busy = new Set(S.roster.filter((r) => r.when === when).map((r) => r.name));
+  const all = Array.from({length: 12}, (_, i) => `Teacher ${code}-${String(i + 1).padStart(2, "0")}`).filter((n) => !busy.has(n));
+  people = all.sort(() => Math.random() - .5).slice(0, 4).map((name) => ({name, dept, f: {"Match score": Math.round(rnd(78, 98)), "Interest": Math.round(rnd(60, 99)), "Availability": Math.round(rnd(70, 100)),
+    "Experience (years)": Math.round(rnd(3, 24)), "Duties this month": S.roster.filter((r) => r.name === name).length}})).sort((a, b) => b.f["Match score"] - a.f["Match score"]);
+  $("suggestions").innerHTML = people.length ? `<table><thead><tr><th>Teacher</th><th>Random score</th><th></th></tr></thead><tbody>${people.map((p, i) =>
+    `<tr><td>${esc(p.name)}</td><td><div class="bar"><i style="width:${p.f["Match score"]}%"></i></div> ${p.f["Match score"]}</td><td><button class="small" onclick="allot(${i})">Allot duty</button></td></tr>`).join("")}</tbody></table>`
+    : '<p class="sub">Everyone in this department already has a duty in this slot.</p>';
+}
+function allot(i) {
+  const p = people[i]; if (!p) return;
+  const when = `${$("date").value} ${$("slot").value}`;
+  if (S.roster.some((r) => r.name === p.name && r.when === when)) return;
+  S.roster.unshift({name: p.name, dept: p.dept, duty: $("duty").value, event: $("event").value.slice(0, 60), when});
+  const bars = Object.entries(p.f).map(([k, v]) => `<tr><td>${k}</td><td><div class="bar"><i style="width:${Math.min(100, k.includes("years") ? v * 4 : k.includes("Duties") ? v * 20 : v)}%"></i></div></td><td>${v}</td></tr>`).join("");
+  $("featureCard").innerHTML = `<div class="card" style="margin-bottom:12px;border-color:#99f6e4;background:#f0fdfa"><strong>✓ ${esc(p.name)} allotted: ${esc($("duty").value)}</strong><p class="sub">${esc(p.dept)} · simulated profile</p><table>${bars}</table></div>`;
+  say(`Duty allotted to ${p.name} (${$("duty").value}).`); people.splice(i, 1); suggest(); render(); save();
+}
+function release(i) { const [r] = S.roster.splice(i, 1); say(`Duty released: ${r.name}.`); render(); save(); }
+function resetAll() { try { localStorage.removeItem(STORE); } catch (e) {} S = fresh(); $("featureCard").innerHTML = ""; $("suggestions").innerHTML = ""; tick(); }
+
+const charts = {};
+function chart(id, type, title, datasets, extra = {}) {
+  charts[id] = new Chart($(id), {type, data: {labels: [], datasets}, options: {responsive: true, maintainAspectRatio: false, animation: false,
+    plugins: {title: {display: true, text: "SIMULATED · " + title}, legend: {labels: {boxWidth: 12}}}, ...extra}});
+}
+const line = (label, color, axis = "y", dash) => ({label, data: [], borderColor: color, backgroundColor: color, borderWidth: 2.5, pointRadius: 0, tension: .3, yAxisID: axis, borderDash: dash});
+function draw() {
+  const labels = S.history.drift.map((_, i) => i - S.history.drift.length + 1);
+  const set = (c, series) => { c.data.labels = labels; series.forEach((d, i) => c.data.datasets[i].data = d); c.update(); };
+  set(charts.driftChart, [S.history.drift, S.history.drift.map(() => .25)]);
+  set(charts.modelChart, [S.history.accuracy.map((v) => v * 100), S.history.mae]);
+  set(charts.trafficChart, [S.history.rps]);
+  const f = charts.featureChart; f.data.labels = INPUTS; f.data.datasets[0].data = S.drift;
+  f.data.datasets[0].backgroundColor = S.drift.map((v) => v > .25 ? "#e11d48" : v >= .1 ? "#f59e0b" : "#10b981"); f.update();
+}
+function render() {
+  const q = {accuracy: S.history.accuracy.at(-1) ?? S.slots[S.live].accuracy, mae: S.history.mae.at(-1) ?? S.slots[S.live].mae}, d = driftScore();
+  const state = d > .25 ? ["bad", "drift detected"] : d >= .1 ? ["watch", "watch"] : ["ok", "healthy"];
+  const kpi = (label, value, note) => `<div class="card kpi"><span>${label}</span><strong>${value}</strong><small>${note}</small></div>`;
+  $("kpis").innerHTML = kpi("Approval accuracy (simulated)", (q.accuracy * 100).toFixed(1) + "%", `<span class="pill ${state[0]}">${state[1]}</span>`)
+    + kpi("Attendance error (simulated)", q.mae.toFixed(1), "students") + kpi("Highest data drift (simulated)", d.toFixed(2), "limit 0.25")
+    + kpi("Live model", `v${S.slots[S.live].version} · ${S.live}`, `${S.rows.toLocaleString()} simulated rows`);
+  $("dataState").textContent = `Current batch: ${S.batch}`;
+  for (const s of ["blue", "green"]) { const m = S.slots[s], live = s === S.live;
+    $(s === "blue" ? "slotBlue" : "slotGreen").innerHTML = `<div class="slot ${s} ${live ? "live" : ""}"><div class="row" style="justify-content:space-between"><strong>${s.toUpperCase()}</strong><strong>${live ? "LIVE" : S.previous === s ? "previous" : m ? "candidate" : "idle"}</strong></div>
+      ${m ? `<div>Version ${m.version}</div><small>Accuracy at release ${(m.accuracy * 100).toFixed(1)}% · error ${m.mae.toFixed(1)}</small>` : "<small>empty</small>"}</div>`; }
+  $("meterBlue").style.width = (S.traffic.blue || 0) + "%"; $("meterGreen").style.width = (S.traffic.green || 0) + "%";
+  $("trafficText").textContent = `Traffic: blue ${S.traffic.blue || 0}% · green ${S.traffic.green || 0}%`;
+  $("deployBtn").disabled = S.busy; $("rollbackBtn").disabled = S.busy || !S.previous;
+  $("log").textContent = S.log.join("\n");
+  $("roster").innerHTML = S.roster.length ? S.roster.map((r, i) => `<tr><td>${esc(r.name)}</td><td>${esc(r.duty)}</td><td>${esc(r.event)}</td><td>${esc(r.when)}</td><td><button class="small alt" onclick="release(${i})">Release</button></td></tr>`).join("") : '<tr><td colspan="5" class="sub">No duties allotted yet.</td></tr>';
+}
+function tick() {
+  const q = liveQuality(), push = (k, v) => { S.history[k].push(v); if (S.history[k].length > N) S.history[k].shift(); };
+  push("drift", Math.max(0, driftScore() + rnd(-.006, .006))); push("accuracy", q.accuracy); push("mae", q.mae); push("rps", rnd(38, 52) * (S.batch === "rush" ? 1.8 : 1));
+  render(); draw(); save();
+}
+$("dept").innerHTML = Object.keys(DEPTS).map((d) => `<option>${esc(d)}</option>`).join("");
+$("date").value = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+chart("driftChart", "line", "highest PSI", [line("drift", "#e11d48"), line("limit 0.25", "#334155", "y", [5, 4])], {scales: {y: {min: 0, suggestedMax: .4}}});
+chart("modelChart", "line", "model quality", [line("accuracy %", "#0f766e"), line("attendance error", "#f59e0b", "y1")], {scales: {y: {min: 60, max: 100}, y1: {position: "right", min: 0, suggestedMax: 40, grid: {display: false}}}});
+chart("featureChart", "bar", "PSI per input", [{label: "PSI", data: [], backgroundColor: []}], {indexAxis: "y", plugins: {title: {display: true, text: "SIMULATED · PSI per input"}, legend: {display: false}}, scales: {x: {min: 0, suggestedMax: .6}}});
+chart("trafficChart", "line", "traffic", [line("requests / s", "#2563eb")], {scales: {y: {min: 0, suggestedMax: 100}}});
+if (!S.history.drift.length) for (let i = 0; i < 20; i++) tick();
+tick(); setInterval(tick, 2000);
+</script>
+</body>
+</html>

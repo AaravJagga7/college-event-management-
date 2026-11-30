@@ -90,7 +90,7 @@ class TestValidation:
     def test_real_dataset_passes(self, raw):
         report = validate_raw(raw)
         assert report["passed"], [c for c in report["checks"] if not c["passed"]]
-        assert report["rows"] == 1500 and 0.7 < report["accept_rate"] < 0.9
+        assert report["rows"] == 900 and 0.7 < report["accept_rate"] < 0.9
 
     def test_detects_corruption(self, raw):
         bad = raw.copy()
@@ -127,7 +127,7 @@ class TestModeling:
     def test_train_evaluate_each_model(self, features, key):
         spec = CFG["models"][key]
         model, train_metrics, sizes = modeling.train(features, spec)
-        assert sizes == {"n_train": 1200, "n_test": 300, "n_features": len(modeling.feature_columns(features, spec))}
+        assert sizes == {"n_train": 720, "n_test": 180, "n_features": len(modeling.feature_columns(features, spec))}
         assert spec["target"] not in model.feature_names_in_
         _, X_te, _, y_te = modeling.split(features, spec, 0.2, 42)
         held = modeling.evaluate_model(model, X_te, y_te, spec["kind"])
@@ -225,7 +225,7 @@ def test_load_data_step_logs_lakefs_commit(raw, clearml_task):
     client.objects_api.get_object.return_value = bytearray(buf.getvalue())
     with patch("mlops_clearml.lakefs_io.make_client", return_value=client):
         raw_df, processed_df, got_commit = steps.load_data("college-event-data", "main", "raw/a.csv", "processed/b.csv")
-    assert got_commit == commit and len(raw_df) == 1500
+    assert got_commit == commit and len(raw_df) == 900
     params = clearml_task.set_parameters.call_args.args[0]
     assert params["lakefs/commit_id"] == commit and params["lakefs/ref"] == "main"
     clearml_task.add_tags.assert_called_with([f"lakefs:{commit[:12]}"])

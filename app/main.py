@@ -34,6 +34,17 @@ from mlops_lifecycle.prediction_logger import prediction_logger
 from fastapi.responses import HTMLResponse, FileResponse, PlainTextResponse
 from app.ui import UI_HTML
 from app.jenkins_ui import JENKINS_HTML
+from app.models_hub import router as models_router
+from app.prom_metrics import model_metrics_text
+from app import http_metrics
+from app.deployments import router as deployments_router
+from app.public_demo import guard_public_demo
+from app.demo_sim import router as simulator_router
+from app.live_api import router as live_router
+from app.duty_allot import router as duty_router
+from app.duty_mail import router as duty_mail_router
+from app.checks_api import router as checks_router
+from app import live_evidently
 
 from app.config import settings
 from app.registry import registry, ModelStage
@@ -66,7 +77,9 @@ async def lifespan(app: FastAPI):
         logger.info(f"Successfully pre-warmed {len(loaded)} champion models into cache.")
     except Exception as e:
         logger.error(f"Failed to pre-warm models: {e}")
+    stop_publishing = live_evidently.start()       # does nothing unless EVIDENTLY_LIVE_WORKSPACE is set
     yield
+    stop_publishing()
     prediction_logger.flush()
     logger.info("Shutting down RVCE Event Intelligence inference service.")
 
@@ -79,6 +92,15 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc"
 )
+
+app.include_router(models_router)
+app.include_router(deployments_router)
+app.include_router(simulator_router)
+app.include_router(live_router)
+app.include_router(duty_router)
+app.include_router(duty_mail_router)
+app.include_router(checks_router)
+app.middleware("http")(guard_public_demo)
 
 # CORS Middleware
 app.add_middleware(
@@ -118,7 +140,8 @@ class TelemetryTracker:
         
         self.endpoint_hits[path] = self.endpoint_hits.get(path, 0) + 1
         self.status_codes[status_code] = self.status_codes.get(status_code, 0) + 1
-        self.latencies_ms.append(duration_ms)
+        if "predict" in path:  # the latency figures are about inference, not page or dashboard loads
+            self.latencies_ms.append(duration_ms)
 
         if "predict" in path:
             self.last_inference_time = datetime.datetime.utcnow().isoformat() + "Z"
@@ -136,13 +159,19 @@ async def add_process_time_header(request: Request, call_next):
     start_time = time.time()
     request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
     set_request_context(request_id, request.url.path)
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception:                       # an unhandled error is a failed request too
+        http_metrics.observe(http_metrics.endpoint_of(request), 500, time.time() - start_time)
+        raise
     process_time = (time.time() - start_time) * 1000
+    if request.url.path != "/metrics":
+        http_metrics.observe(http_metrics.endpoint_of(request), response.status_code, process_time / 1000)
     response.headers["X-Process-Time-Ms"] = f"{process_time:.2f}"
     response.headers["X-Request-ID"] = request_id
     
     # Exclude high-frequency polling from distorting inference latency
-    if not request.url.path.startswith("/monitoring"):
+    if not request.url.path.startswith(("/monitoring", "/metrics")):
         telemetry.record(request.url.path, response.status_code, process_time)
         
     return response
@@ -319,7 +348,8 @@ rvce_predictions_total{{task="approval"}} {telemetry.task_predictions.get('appro
 rvce_predictions_total{{task="budget"}} {telemetry.task_predictions.get('budget', 0)}
 rvce_predictions_total{{task="all"}} {telemetry.task_predictions.get('all', 0)}
 """
-    return PlainTextResponse(metrics_text.strip(), media_type="text/plain; version=0.0.4")
+    metrics_text = metrics_text.strip() + "\n" + http_metrics.text() + model_metrics_text()
+    return PlainTextResponse(metrics_text, media_type="text/plain; version=0.0.4")
 
 
 @app.get("/api/artifacts", tags=["Artifacts"])

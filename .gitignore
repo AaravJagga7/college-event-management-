@@ -84,3 +84,8 @@ reports/releases/
 .coverage*
 reports/models/faculty_ranker.joblib
 reports/models/event_router.joblib
+reports/candidates/
+reports/dashboard_state/
+
+# mail server settings for duty e-mails (holds a password)
+.env.notify

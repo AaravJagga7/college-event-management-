@@ -321,6 +321,21 @@ def _load_serving_model(task: str, registry):
     return joblib.load(kf_registry.get_metadata(task)["artifact_path"]), None
 
 
+def commit_reports(store, branch: str, report_path: str, message: str, metadata: dict) -> dict:
+    """
+    Commit this task's reports. The monitoring assets run in parallel on one branch, so the other task's commit can
+    already contain them; lakeFS then answers "no changes". Use that commit only if it really holds the report.
+    """
+    try:
+        return store.commit(branch, message, metadata)
+    except Exception as exc:
+        if "no changes" not in str(exc).lower():
+            raise
+        head = store.log(branch, 1)[0]
+        store.get_object(head["id"], report_path)          # raises if the report is not in that commit
+        return head
+
+
 def build_monitoring_asset(task: str):
     @asset(
         name=f"{task}_production_monitoring",
@@ -383,9 +398,10 @@ def build_monitoring_asset(task: str):
             day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
             for name, snap in out["snapshots"].items():
                 store.upload_object(branch, f"monitoring/{task}/{day}/{run_tag}/{name}_report.html", snapshot_html(snap))
-            commit = store.commit(branch, f"monitoring {task} {day} run {run_tag}",
-                                  {"task": task, "dagster_run_id": context.run_id, **{k: v for k, v in r.to_dict().items()
-                                                                                         if k != "drifted_features"}})
+            commit = commit_reports(store, branch, f"monitoring/{task}/{day}/{run_tag}/drift_report.html",
+                                    f"monitoring {task} {day} run {run_tag}",
+                                    {"task": task, "dagster_run_id": context.run_id,
+                                     **{k: v for k, v in r.to_dict().items() if k != "drifted_features"}})
             meta["lakefs_report_uri"] = MetadataValue.text(store.uri(commit["id"], f"monitoring/{task}/{day}/{run_tag}/drift_report.html"))
 
         with AimRunLogger(name=f"monitoring_{task}", experiment="production_monitoring", logger=context.log) as aim_run:

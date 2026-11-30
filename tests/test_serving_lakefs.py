@@ -142,3 +142,11 @@ def test_dagster_graphql_client_parses_responses():
     assert trends["source"] == "dagster-graphql" and trends["points"][0]["drift_share"] == 0.42
     hist = dashboard_data.get_retraining_history(client=gql)
     assert hist["items"][0]["reasons"] == ["drift_share"]
+
+    class Manual:
+        def runs(self, tags=None, limit=20):
+            return [{"runId": "m", "jobName": "approval_retraining_job", "status": "SUCCESS", "tags": {}},
+                    {"runId": "x", "jobName": "production_monitoring_job", "status": "SUCCESS", "tags": {}}]
+
+    manual = dashboard_data.get_retraining_history(client=Manual())["items"]
+    assert [(i["run_id"], i["reasons"]) for i in manual] == [("m", ["manual"])]

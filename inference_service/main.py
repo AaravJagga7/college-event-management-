@@ -323,12 +323,12 @@ def create_app(settings: Optional[Settings] = None, model_store: Optional[ModelS
         return {"status": "ready", "models": {k: v["source"] for k, v in store.info().items()},
                 "prediction_store": predictions.counts()}
 
-    gauge_cache = {"at": 0.0}
+    gauge_cache = {"at": None}                # None: never refreshed (the clock can start near zero)
 
     def refresh_store_gauges() -> None:
         """Store-derived gauges (rolling MAE, labelled counts, shadow MAE, drift). SQL aggregates only, and at most
         once per metrics_refresh_seconds, so Prometheus scrapes stay cheap (they used to cost ~1.5 s CPU each)."""
-        if time.monotonic() - gauge_cache["at"] < settings.metrics_refresh_seconds:
+        if gauge_cache["at"] is not None and time.monotonic() - gauge_cache["at"] < settings.metrics_refresh_seconds:
             return
         gauge_cache["at"] = time.monotonic()
         for key in settings.model_names:

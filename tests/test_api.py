@@ -24,7 +24,7 @@ def test_ui_dashboard_endpoint(client):
     assert res.status_code == 200
     assert "text/html" in res.headers["content-type"]
     assert "RVCE 8th Mile" in res.text
-    assert "Scenario Presets" in res.text
+    assert "Book an Event" in res.text
 
     # Also check /dashboard alias
     res_dash = client.get("/dashboard")

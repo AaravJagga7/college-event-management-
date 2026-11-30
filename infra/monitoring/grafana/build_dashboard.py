@@ -38,7 +38,8 @@ panels = [
     panel("stat", "Requests / s", (0, 1, 4, 4), [target('sum(rate(inference_requests_total{endpoint=~"/predict/.*"}[$__rate_interval]))')],
           unit="reqps"),
     panel("stat", "Error rate", (4, 1, 4, 4), [target(
-        'sum(rate(inference_requests_total{status=~"4..|5..",endpoint!~"/metrics|/health|/ready"}[$__rate_interval])) / '
+        # "or vector(0)": no failed requests means 0%, not "No data"
+        '(sum(rate(inference_requests_total{status=~"4..|5..",endpoint!~"/metrics|/health|/ready"}[$__rate_interval])) or vector(0)) / '
         'clamp_min(sum(rate(inference_requests_total{endpoint!~"/metrics|/health|/ready"}[$__rate_interval])), 1e-9)')],
           unit="percentunit", field=thresholds((None, "green"), (0.01, "orange"), (0.05, "red"))),
     panel("stat", "p95 latency (predict)", (8, 1, 4, 4), [target(
@@ -101,7 +102,7 @@ panels += [
           [target("sum by (department, outcome) (increase(inference_faculty_allocations_total[$__rate_interval]))",
                   "{{department}} {{outcome}}")]),
     panel("stat", "Coordinator notifications queued", (12, y + 24, 12, 8),
-          [target("sum(inference_notifications_queued_total)", "queued")], options={"colorMode": "none"}),
+          [target("sum(inference_notifications_queued_total) or vector(0)", "queued")], options={"colorMode": "none"}),
 ]
 panels += [
     panel("bargauge", "Events routed to departments (router)", (0, y + 32, 12, 8),

@@ -108,7 +108,7 @@
     <div>
       <div class="hd"><svg viewBox="0 0 40 40" fill="none" stroke="#0f2c63" stroke-width="2.6"><ellipse cx="20" cy="9" rx="13" ry="4.5"/><path d="M7 9v22c0 2.5 5.8 4.5 13 4.5s13-2 13-4.5V9"/><path d="M7 16c0 2.5 5.8 4.5 13 4.5S33 18.5 33 16M7 23.5c0 2.5 5.8 4.5 13 4.5s13-2 13-4.5"/></svg>Dataset &amp; Task</div>
       <ul>
-        <li><b>Bookings:</b> 1,500 RVCE venue requests, 21 raw → 25 engineered features (temporal, clash engine, capacity).</li>
+        <li><b>Bookings:</b> 900 requests, 77,176 registrations, three fest editions (2024–26); 21 raw → 25 engineered columns.</li>
         <li><b>Faculty:</b> 183 real teachers, 13 departments (names, emails).</li>
         <li><b>Synthetic:</b> 4,000 department events, 3,000 conferences/workshops (IEEE, ACM, AICTE…), faculty profiles.</li>
         <li><b>Tasks:</b> 2 regressions (attendance, budget), 1 classifier (approval), 1 ranker (faculty), 1 text classifier (event→department).</li>
@@ -117,8 +117,8 @@
     <div>
       <div class="hd"><svg viewBox="0 0 40 40" fill="none" stroke="#0f2c63" stroke-width="2.6"><circle cx="20" cy="20" r="14"/><circle cx="20" cy="20" r="8"/><circle cx="20" cy="20" r="2.4" fill="#0f2c63"/><path d="M20 20L33 7M29 7h4v4" stroke="#c43c3c"/></svg>Business Impact</div>
       <ul>
-        <li><b>Fewer clashes:</b> double-booking and teacher overlap blocked by hard rules.</li>
-        <li><b>Budget planning:</b> ₹ estimate within <b>3.6%</b> (MAPE) on held-out events.</li>
+        <li><b>Fewer clashes:</b> overlapping room requests flagged for review; teacher overlap blocked by rules.</li>
+        <li><b>Budget planning:</b> mean ₹ error <b>5.6%</b> (MAPE) on held-out synthetic bookings (retrained model).</li>
         <li><b>Faculty workload:</b> fair, department-only allocation with capacity limits; <b>2.5×</b> better than "least-loaded" assignment.</li>
         <li><b>Trust:</b> every model traceable to data commit, code, run and approver; safe rollback.</li>
       </ul>
@@ -133,12 +133,12 @@
           <div><div class="n">Phase 1</div><div class="t">Development &amp; Reproducibility</div></div></div>
         <ol class="steps">
           <li><span class="num">1</span><div><div class="s">Data Acquisition &amp; Approval</div><div class="d">lakeFS commits; <b>12 validation checks</b> (schema, domains, dates) gate the pipeline</div></div></li>
-          <li><span class="num">2</span><div><div class="s">Exploratory Data Analysis</div><div class="d">turnout, category &amp; venue mix; 55% of rejections are <b>room conflicts</b></div></div></li>
-          <li><span class="num">3</span><div><div class="s">Feature Engineering</div><div class="d"><b>25 features</b>, interval-overlap clash engine, leakage firewalls per target</div></div></li>
+          <li><span class="num">2</span><div><div class="s">Exploratory Data Analysis</div><div class="d">turnout, category &amp; venue mix; 76% of rejections are <b>room conflicts</b></div></div></li>
+          <li><span class="num">3</span><div><div class="s">Feature Engineering</div><div class="d"><b>25 columns</b>, interval-overlap clash engine, leakage firewalls per target</div></div></li>
           <li><span class="num">4</span><div><div class="s">Baseline Model Development</div><div class="d">RF / Gradient Boosting; least-loaded &amp; random baselines for allocation</div></div></li>
-          <li><span class="num">5</span><div><div class="s">Version Control</div><div class="d">Git + post-commit hook that triggers CI builds</div></div></li>
-          <li><span class="num">6</span><div><div class="s">Data Versioning</div><div class="d"><b>lakeFS</b> branches/tags (reference-v1, holdout-*, retrain-*); commit id on every model</div></div></li>
-          <li><span class="num">7</span><div><div class="s">Experiment Tracking</div><div class="d"><b>ClearML</b> tasks + <b>Aim</b> runs; <b>Optuna</b> 25-trial sweep (best CV AUC 0.864)</div></div></li>
+          <li><span class="num">5</span><div><div class="s">Version Control</div><div class="d">Git + GitHub; pull-request checks and post-commit CI builds</div></div></li>
+          <li><span class="num">6</span><div><div class="s">Data Versioning</div><div class="d"><b>lakeFS</b> branches/tags (reference-v1, holdout-*, retrain-*); commit id on registry models</div></div></li>
+          <li><span class="num">7</span><div><div class="s">Experiment Tracking</div><div class="d"><b>ClearML</b> tasks + <b>Aim</b> runs; <b>Optuna</b> 25-trial sweep (best CV AUC 0.864 †)</div></div></li>
           <li><span class="num">8</span><div><div class="s">Initial Model Evaluation</div><div class="d">held-out / chronological splits, slice metrics per event category &amp; department</div></div></li>
         </ol>
       </div>
@@ -147,13 +147,13 @@
         <div class="ph"><svg viewBox="0 0 44 44" fill="none" stroke="#fff" stroke-width="2.6"><path d="M13 32h-1.5a8.5 8.5 0 010-17 11 11 0 0121 2.5 7 7 0 01.5 14.5H31"/><path d="M22 20v16M16.5 25.5L22 20l5.5 5.5"/></svg>
           <div><div class="n">Phase 2</div><div class="t">Productionization &amp; Deployment</div></div></div>
         <ol class="steps">
-          <li><span class="num">1</span><div><div class="s">Model Testing</div><div class="d"><b>204 pytest</b> tests; <b>Deepchecks</b> integrity, train-test &amp; evaluation suites</div></div></li>
+          <li><span class="num">1</span><div><div class="s">Model Testing</div><div class="d"><b>pytest</b> suite, coverage ≥ 65%; <b>Deepchecks</b> integrity, train-test &amp; evaluation suites</div></div></li>
           <li><span class="num">2</span><div><div class="s">Model-Risk / Quality Checks</div><div class="d"><b>Fairlearn</b> parity, monotonicity, risk checklist (data quality · bias · drift)</div></div></li>
           <li><span class="num">3</span><div><div class="s">Model Registry</div><div class="d"><b>ClearML</b> registry: staging → challenger → production → archived</div></div></li>
-          <li><span class="num">4</span><div><div class="s">Inference Service</div><div class="d"><b>FastAPI</b> + Pydantic, API key; /predict, /allocate/faculty, /assign/event, /reload</div></div></li>
-          <li><span class="num">5</span><div><div class="s">Containerization</div><div class="d"><b>Docker</b> (Colima) + Compose; pinned Python 3.9 / sklearn 1.6.1 image</div></div></li>
-          <li><span class="num">6</span><div><div class="s">Continuous Integration / Continuous Deployment</div><div class="d"><b>Jenkins</b> (config-as-code, 9-stage Jenkinsfile, JUnit) + file-watch CI</div></div></li>
-          <li><span class="num">7</span><div><div class="s">Deployment</div><div class="d">hot-swap <b>/reload</b> from registry, local cache fallback, <b>shadow</b> challenger</div></div></li>
+          <li><span class="num">4</span><div><div class="s">Inference Service</div><div class="d"><b>FastAPI</b> + Pydantic, API key; /predict, /allocate/faculty, /assign/event; web dashboard</div></div></li>
+          <li><span class="num">5</span><div><div class="s">Containerization</div><div class="d"><b>Docker</b> (Colima); Python 3.12 inference image, pinned libraries, <b>Trivy</b> scanned</div></div></li>
+          <li><span class="num">6</span><div><div class="s">Continuous Integration / Continuous Deployment</div><div class="d"><b>GitHub Actions</b>: lint, tests, coverage, quality gate, <b>Trivy</b>; <b>Dagster</b> release pipeline; Jenkins</div></div></li>
+          <li><span class="num">7</span><div><div class="s">Deployment</div><div class="d"><b>Vault</b> secrets, staging smoke test, <b>manual approval</b>, <b>blue-green canary</b>, auto rollback (local)</div></div></li>
         </ol>
       </div>
       <div class="arrow">➜</div>
@@ -163,7 +163,7 @@
         <ol class="steps">
           <li><span class="num">1</span><div><div class="s">Model Monitoring</div><div class="d"><b>Evidently</b> data/prediction drift + regression &amp; classification quality vs lakeFS reference</div></div></li>
           <li><span class="num">2</span><div><div class="s">Logging</div><div class="d"><b>structlog</b> JSON → <b>Loki</b>; predictions + delayed ground truth in a store</div></div></li>
-          <li><span class="num">3</span><div><div class="s">Performance Dashboard</div><div class="d"><b>Prometheus + Grafana</b>: p50/p95, errors, drift, rolling MAE, allocations</div></div></li>
+          <li><span class="num">3</span><div><div class="s">Performance Dashboard</div><div class="d"><b>Prometheus + Grafana</b>: p50/p95, errors, drift, rolling MAE, release canary</div></div></li>
           <li><span class="num">4</span><div><div class="s">Drift / Degradation Experiment</div><div class="d">new semester · larger events · higher budgets · new building, before/after plots</div></div></li>
           <li><span class="num">5</span><div><div class="s">Retraining Trigger</div><div class="d">daily ClearML scheduler: drift, rolling MAE, new data; <b>7-day cooldown</b>, min samples</div></div></li>
           <li><span class="num">6</span><div><div class="s">Model Comparison</div><div class="d">same lakeFS holdout, paired bootstrap, slices, fairness, latency, Evidently report</div></div></li>
@@ -179,27 +179,28 @@
       <div class="hd"><svg viewBox="0 0 40 40"><rect x="4" y="4" width="32" height="32" rx="5" fill="#0f2c63"/><rect x="11" y="20" width="4" height="10" fill="#fff"/><rect x="18" y="14" width="4" height="16" fill="#fff"/><rect x="25" y="9" width="4" height="21" fill="#fff"/></svg>Results</div>
       <table>
         <tr><th>Model (algorithm)</th><th>Held-out result</th><th>Comparison</th></tr>
-        <tr><td>Attendance (Gradient Boosting)</td><td class="m">MAE 87.7 · R² 0.83</td><td>live MAE 84.6 on unseen bookings</td></tr>
-        <tr><td>Budget (Gradient Boosting)</td><td class="m">MAE ₹3,687 · MAPE 3.6%</td><td>R² 0.999</td></tr>
-        <tr><td>Room approval (Random Forest)</td><td class="m">ROC-AUC 0.890 · F1 0.929</td><td>accuracy 88.3% (live 80.6%)</td></tr>
-        <tr><td>Faculty ranker (HistGradientBoosting)</td><td class="m">Top-1 35% · Top-3 66%</td><td>least-loaded 14% · random 6%</td></tr>
+        <tr><td>Attendance (Random Forest) *</td><td class="m">MAE 24.8 · R² 0.93</td><td>model from old data: R² 0.25</td></tr>
+        <tr><td>Budget (Gradient Boosting) *</td><td class="m">MAE ₹3,097 · R² 0.994</td><td>model from old data: MAE ₹5,106</td></tr>
+        <tr><td>Room approval (Random Forest) *</td><td class="m">ROC-AUC 0.898 · F1 0.909</td><td>model from old data: AUC 0.872</td></tr>
+        <tr><td>Faculty ranker (HistGradientBoosting)</td><td class="m">Top-1 35% · Top-3 66%</td><td>least-loaded rule: top-1 14%</td></tr>
         <tr><td>Event → department (TF-IDF + LogReg)</td><td class="m">Acc 90.2% · Top-2 98.5%</td><td>macro-F1 0.90 over 13 depts</td></tr>
-        <tr><td>Drift: cost inflation</td><td class="m">budget MAE +2,196%</td><td>drift share stays 0 → needs ground truth</td></tr>
-        <tr><td>Drift: new building / larger events</td><td class="m">attendance MAE +240% / +312%</td><td>detected (drift 0.14–0.18)</td></tr>
-        <tr><td>Serving</td><td class="m">p95 ≈ 8 ms / request</td><td>0 errors over 900 replayed requests</td></tr>
+        <tr><td>Drift: cost inflation †</td><td class="m">budget MAE +2,196%</td><td>drift share stays 0 → needs ground truth</td></tr>
+        <tr><td>Drift: new building / larger events †</td><td class="m">attendance MAE +240% / +312%</td><td>detected (drift 0.14–0.18)</td></tr>
+        <tr><td>Serving †</td><td class="m">p95 ≈ 8 ms / request</td><td>0 errors over 900 replayed requests</td></tr>
       </table>
+      <div class="note">* Retrained on the current 900-row data; awaiting approval, not yet served. &nbsp;† Measured on the earlier 1,500-row dataset.</div>
     </div>
     <div class="card">
       <div class="hd"><svg viewBox="0 0 40 40" fill="none" stroke="#0f2c63" stroke-width="2.6"><circle cx="20" cy="20" r="14"/><circle cx="20" cy="20" r="8"/><circle cx="20" cy="20" r="2.4" fill="#0f2c63"/><path d="M20 20L33 7M29 7h4v4" stroke="#c43c3c"/></svg>Key Outcomes</div>
       <ul>
         <li><b>End-to-end, reproducible:</b> lakeFS commit → ClearML pipeline (25 steps on agents) → registry → FastAPI, all traceable.</li>
-        <li><b>Safe promotion:</b> challengers must beat the champion significantly on the same holdout and be approved by a human; identical retrains were correctly rejected.</li>
-        <li><b>Monitoring found real issues:</b> budget error 5× live (uses forecast attendance), cost inflation invisible to drift metrics → MAE trigger added.</li>
-        <li><b>Fairness surfaced:</b> approval disparate impact 0.77 &lt; 0.80; Fairlearn ThresholdOptimizer raises it to 0.90 for −2 pt accuracy.</li>
+        <li><b>Safe release:</b> gated challengers and human approval; a forced canary failure rolled back in rehearsal.</li>
+        <li><b>Monitoring found issues †:</b> budget error 5× higher live (uses forecast attendance); cost inflation invisible to drift metrics → MAE trigger added.</li>
+        <li><b>Fairness open issue:</b> retrained approval model has disparate impact 0.70 across event categories (target ≥ 0.80); not promoted.</li>
         <li><b>Faculty allocation:</b> department-only teams for conferences (General/Program/Session chairs) with clash-free scheduling and queued notifications.</li>
       </ul>
       <div class="stack">
-        <span class="chip">lakeFS</span><span class="chip">ClearML</span><span class="chip">Optuna</span><span class="chip">Aim</span><span class="chip">scikit-learn</span><span class="chip">Evidently</span><span class="chip">Deepchecks</span><span class="chip">Fairlearn</span><span class="chip">FastAPI</span><span class="chip">structlog</span><span class="chip">Loki</span><span class="chip">Prometheus</span><span class="chip">Grafana</span><span class="chip">Docker</span><span class="chip">Jenkins</span><span class="chip">pytest</span>
+        <span class="chip">lakeFS</span><span class="chip">ClearML</span><span class="chip">Optuna</span><span class="chip">Aim</span><span class="chip">scikit-learn</span><span class="chip">Evidently</span><span class="chip">Deepchecks</span><span class="chip">Fairlearn</span><span class="chip">FastAPI</span><span class="chip">structlog</span><span class="chip">Loki</span><span class="chip">Prometheus</span><span class="chip">Grafana</span><span class="chip">Docker</span><span class="chip">Dagster</span><span class="chip">GitHub Actions</span><span class="chip">Trivy</span><span class="chip">Vault</span><span class="chip">nginx</span><span class="chip">Jenkins</span><span class="chip">pytest</span>
       </div>
       <div class="note">Data note: booking records, faculty profiles and department/conference events are synthetic (seeded generators); the faculty roster is real.</div>
     </div>

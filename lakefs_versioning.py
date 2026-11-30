@@ -38,7 +38,7 @@ DEFAULT_REPOSITORY = os.getenv("LAKEFS_REPOSITORY", "college-event-data")
 DEFAULT_BRANCH = os.getenv("LAKEFS_BRANCH", "main")
 DEFAULT_STORAGE_NAMESPACE = os.getenv("LAKEFS_STORAGE_NAMESPACE", "local://college-event-data")
 
-LEDGER_DIR = ".lakefs"
+LEDGER_DIR = os.getenv("LAKEFS_LEDGER_DIR", ".lakefs")   # set where the project folder is read-only
 LEDGER_FILE = os.path.join(LEDGER_DIR, "ledger.json")
 REPORTS_DIR = "reports"
 
